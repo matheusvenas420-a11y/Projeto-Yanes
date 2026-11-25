@@ -1,0 +1,200 @@
+{
+  "usuarios": {
+    "IMPORTACAO_INICIAL": {
+      "nome": "Importação inicial (sistema)",
+      "email": null,
+      "perfil": "SISTEMA",
+      "ativo": false,
+      "criadoEm": "2026-11-25T12:00:00Z",
+      "atualizadoEm": "2026-11-25T12:00:00Z"
+    }
+  },
+  "salas": {
+    "sala001": {
+      "codigo": "C303",
+      "nome": "Laboratório de Informática",
+      "bloco": "C",
+      "andar": 3,
+      "capacidade": 30,
+      "ativo": true,
+      "criadoEm": "2026-11-25T12:00:00Z"
+    },
+    "sala002": {
+      "codigo": "C304",
+      "nome": "Sala de Aula",
+      "bloco": "C",
+      "andar": 3,
+      "capacidade": 30,
+      "ativo": true,
+      "criadoEm": "2026-11-25T12:00:00Z"
+    }
+  },
+  "dispositivos": {
+    "dispositivo001": {
+      "identificadorBLE": "YANES-0001",
+      "modelo": "ESP32-C3 Super Mini",
+      "salaId": "sala001",
+      "ativo": true,
+      "descricao": "Identificador simulado",
+      "criadoEm": "2026-11-25T12:00:00Z"
+    },
+    "dispositivo002": {
+      "identificadorBLE": "YANES-0002",
+      "modelo": "ESP32-C3 Super Mini",
+      "salaId": "sala002",
+      "ativo": true,
+      "descricao": "Identificador simulado",
+      "criadoEm": "2026-11-25T12:00:00Z"
+    }
+  },
+  "professores": {
+    "professor001": {
+      "matricula": "PROF-001",
+      "nome": "João",
+      "ativo": true,
+      "criadoEm": "2026-11-25T12:00:00Z"
+    },
+    "professor002": {
+      "matricula": "PROF-002",
+      "nome": "Mariana",
+      "ativo": true,
+      "criadoEm": "2026-11-25T12:00:00Z"
+    },
+    "professor003": {
+      "matricula": "PROF-003",
+      "nome": "Carlos",
+      "ativo": true,
+      "criadoEm": "2026-11-25T12:00:00Z"
+    }
+  },
+  "cursos": {
+    "curso001": {
+      "codigo": "DS",
+      "nome": "Técnico em Desenvolvimento de Sistemas",
+      "ativo": true
+    }
+  },
+  "disciplinas": {
+    "disciplina001": {
+      "codigo": "DISC-001",
+      "nome": "Banco de Dados",
+      "ativo": true
+    },
+    "disciplina002": {
+      "codigo": "DISC-002",
+      "nome": "Lógica de Programação",
+      "ativo": true
+    },
+    "disciplina003": {
+      "codigo": "DISC-003",
+      "nome": "Desenvolvimento de Sistemas",
+      "ativo": true
+    }
+  },
+  "turmas": {
+    "turma001": {
+      "codigo": "DS-01",
+      "nome": "DS-01",
+      "cursoId": "curso001",
+      "turnoId": "turno001",
+      "semestre": 1,
+      "ativo": true
+    },
+    "turma002": {
+      "codigo": "DS-02",
+      "nome": "DS-02",
+      "cursoId": "curso001",
+      "turnoId": "turno002",
+      "semestre": 2,
+      "ativo": true
+    },
+    "turma003": {
+      "codigo": "DS-03",
+      "nome": "DS-03",
+      "cursoId": "curso001",
+      "turnoId": "turno003",
+      "semestre": 3,
+      "ativo": true
+    }
+  },
+  "turnos": {
+    "turno001": {
+      "nome": "Matutino",
+      "horarioInicio": "08:00",
+      "horarioFim": "12:00",
+      "ativo": true
+    },
+    "turno002": {
+      "nome": "Vespertino",
+      "horarioInicio": "13:30",
+      "horarioFim": "17:30",
+      "ativo": true
+    },
+    "turno003": {
+      "nome": "Noturno",
+      "horarioInicio": "18:30",
+      "horarioFim": "22:00",
+      "ativo": true
+    }
+  },
+  "aulas": {
+    "aula001": {
+      "salaId": "sala001",
+      "professorId": "professor001",
+      "disciplinaId": "disciplina001",
+      "turmaId": "turma001",
+      "inicio": "2026-11-25T08:00:00-03:00",
+      "fim": "2026-11-25T12:00:00-03:00",
+      "status": "AGENDADA",
+      "observacao": "Dados de demonstração",
+      "criadoPor": "IMPORTACAO_INICIAL",
+      "criadoEm": "2026-11-25T12:00:00Z",
+      "atualizadoEm": "2026-11-25T12:00:00Z"
+    },
+    "aula002": {
+      "salaId": "sala001",
+      "professorId": "professor002",
+      "disciplinaId": "disciplina002",
+      "turmaId": "turma002",
+      "inicio": "2026-11-25T13:30:00-03:00",
+      "fim": "2026-11-25T17:30:00-03:00",
+      "status": "AGENDADA",
+      "observacao": "Dados de demonstração",
+      "criadoPor": "IMPORTACAO_INICIAL",
+      "criadoEm": "2026-11-25T12:00:00Z",
+      "atualizadoEm": "2026-11-25T12:00:00Z"
+    },
+    "aula003": {
+      "salaId": "sala001",
+      "professorId": "professor003",
+      "disciplinaId": "disciplina003",
+      "turmaId": "turma003",
+      "inicio": "2026-11-25T18:30:00-03:00",
+      "fim": "2026-11-25T22:00:00-03:00",
+      "status": "AGENDADA",
+      "observacao": "Dados de demonstração",
+      "criadoPor": "IMPORTACAO_INICIAL",
+      "criadoEm": "2026-11-25T12:00:00Z",
+      "atualizadoEm": "2026-11-25T12:00:00Z"
+    }
+  },
+  "historicoAlteracoes": {
+    "historico001": {
+      "usuarioId": "IMPORTACAO_INICIAL",
+      "entidade": "salas",
+      "entidadeId": "sala001",
+      "acao": "CADASTRO",
+      "dadosAnteriores": null,
+      "dadosNovos": {
+        "codigo": "C303",
+        "nome": "Laboratório de Informática",
+        "bloco": "C",
+        "andar": 3,
+        "capacidade": 30,
+        "ativo": true,
+        "criadoEm": "2026-11-25T12:00:00Z"
+      },
+      "dataHora": "2026-11-25T12:00:00Z"
+    }
+  }
+}

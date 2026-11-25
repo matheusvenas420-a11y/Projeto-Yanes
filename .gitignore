@@ -1,0 +1,21 @@
+# Credenciais
+credencial.json
+**/*firebase-adminsdk*.json
+.env
+.env.*
+
+# Java e Maven
+**/target/
+*.class
+
+# NetBeans
+**/nbproject/private/
+
+# Android Studio
+**/.gradle/
+**/build/
+**/local.properties
+**/.idea/
+
+# Arquivos temporários
+*.log
