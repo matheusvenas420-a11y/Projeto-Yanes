@@ -9,7 +9,6 @@ import com.yanes.repository.SalaRepository;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
 import org.springframework.stereotype.Service;
@@ -72,18 +71,6 @@ public class SalaService {
     public SalaResponseDTO cadastrar(SalaRequestDTO dto)
             throws InterruptedException, ExecutionException {
 
-        String codigo = dto.getCodigo()
-                .trim()
-                .toUpperCase(Locale.ROOT);
-
-        if (salaRepository.buscarPorCodigo(codigo).isPresent()) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Já existe uma sala com esse código."
-            );
-        }
-
         Sala sala = salaMapper.paraEntidade(dto);
 
         return salaMapper.paraResponse(
@@ -95,24 +82,8 @@ public class SalaService {
             String id, SalaRequestDTO dto)
             throws InterruptedException, ExecutionException {
 
-        Sala sala = buscarSala(id);
-
-        String codigo = dto.getCodigo()
-                .trim()
-                .toUpperCase(Locale.ROOT);
-
-        Optional<Sala> salaExistente =
-                salaRepository.buscarPorCodigo(codigo);
-
-        if (salaExistente.isPresent()
-                && !salaExistente.get().getId().equals(id)) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "O código já pertence a outra sala."
-            );
-        }
-
+        Sala sala = new Sala();
+        sala.setId(id);
         salaMapper.atualizarEntidade(dto, sala);
 
         return salaMapper.paraResponse(
@@ -124,17 +95,7 @@ public class SalaService {
             String id, SalaStatusDTO dto)
             throws InterruptedException, ExecutionException {
 
-        Sala sala = buscarSala(id);
-
-        if (dto.ativo().equals(sala.getAtivo())) {
-            return salaMapper.paraResponse(sala);
-        }
-
-        salaRepository.alterarStatus(id, dto.ativo());
-
-        sala.setAtivo(dto.ativo());
-
-        return salaMapper.paraResponse(sala);
+        return salaMapper.paraResponse(salaRepository.alterarStatus(id, dto.ativo()));
     }
 
     private Sala buscarSala(String id)

@@ -6,7 +6,7 @@
 
 Cloud Firestore é um banco NoSQL orientado a documentos. O YANES utiliza dez coleções de primeiro nível; os vínculos são strings contendo IDs de documentos, não chaves estrangeiras SQL nem referências nativas do Firestore. O ID faz parte do caminho do documento e pode ser acrescentado ao objeto Java e ao JSON de resposta sem ser gravado como campo redundante.
 
-Esta documentação descreve o arquivo real `database/yanes_banco.json` e o modelo Sala implementado. Os demais modelos Java ainda serão desenvolvidos. O arquivo JSON é uma carga inicial, não uma exportação do banco atual.
+Esta documentação descreve a carga inicial `database/yanes_banco.json` e os campos usados pela API. O banco ativo pode ter dados adicionados depois da importação.
 
 ## 2. Modelo conceitual
 
@@ -23,11 +23,11 @@ erDiagram
     USUARIOS ||--o{ HISTORICO_ALTERACOES : registra
 ```
 
-Uma sala pode ter vários dispositivos ao longo do histórico, mas no máximo um ativo por vez (regra prevista). O histórico aponta para diferentes coleções por `entidade` e `entidadeId`; não possui vínculo fixo com uma única coleção. O curso se relaciona com a aula por meio da turma; não existe `cursoId` na disciplina no modelo inicial.
+Uma sala pode ter vários dispositivos ao longo do histórico. A API permite cadastrar um dispositivo ativo apenas se a sala estiver ativa e livre de outro vínculo ativo. O histórico aponta para diferentes coleções por `entidade` e `entidadeId`; não possui vínculo fixo com uma única coleção. O curso se relaciona com a aula por meio da turma; não existe `cursoId` na disciplina no modelo inicial.
 
 ## 3. Dicionário de dados
 
-Tipos indicam os valores esperados na carga importada e, para salas, no backend. Campos não presentes na carga não devem ser presumidos obrigatórios. Timestamp representa data/hora do Firestore após importação.
+Os tipos indicam os valores esperados no Firestore. A carga inicial pode omitir campos opcionais da API. Timestamp representa data e hora do Firestore.
 
 ### usuarios
 
@@ -42,6 +42,8 @@ Tipos indicam os valores esperados na carga importada e, para salas, no backend.
 | atualizadoEm | Timestamp | Última atualização |
 
 A carga possui `IMPORTACAO_INICIAL`, perfil `SISTEMA`, inativo e sem e-mail. Não representa uma conta de login utilizável.
+
+Usuários da aplicação têm o UID do Firebase Authentication como ID e recebem o perfil `ADMIN` ou `CONSULTA`.
 
 ### salas
 
@@ -62,7 +64,7 @@ A carga possui `IMPORTACAO_INICIAL`, perfil `SISTEMA`, inativo e sem e-mail. Nã
 | Campo | Tipo | Descrição |
 |---|---|---|
 | ID do documento | String | Identificador interno |
-| identificadorBLE | String | Identificador anunciado pelo beacon |
+| identificadorBLE | String | Identificador único anunciado pelo beacon, normalizado em maiúsculas pela API |
 | modelo | String | Modelo do equipamento |
 | salaId | String | ID em salas |
 | ativo | Boolean | Status |
@@ -74,7 +76,7 @@ A carga possui `IMPORTACAO_INICIAL`, perfil `SISTEMA`, inativo e sem e-mail. Nã
 | Campo | Tipo | Descrição |
 |---|---|---|
 | ID do documento | String | Identificador interno |
-| matricula | String | Matrícula funcional |
+| matricula | String | Matrícula funcional única, gravada em maiúsculas pela API |
 | nome | String | Nome |
 | ativo | Boolean | Status |
 | criadoEm | Timestamp | Criação |
@@ -116,8 +118,9 @@ Cada coleção contém ID do documento (String), `codigo` (String), `nome` (Stri
 | turmaId | String | ID em turmas |
 | inicio | Timestamp | Início da aula |
 | fim | Timestamp | Fim da aula |
-| status | String | AGENDADA na carga inicial; outros estados a definir na implementação |
+| status | String | `AGENDADA` ou `CANCELADA` |
 | observacao | String | Observações |
+| motivoCancelamento | String ou null | Motivo opcional registrado no cancelamento |
 | criadoPor | String | ID em usuarios |
 | criadoEm | Timestamp | Criação |
 | atualizadoEm | Timestamp | Atualização |
@@ -130,7 +133,7 @@ Cada coleção contém ID do documento (String), `codigo` (String), `nome` (Stri
 | usuarioId | String | ID em usuarios |
 | entidade | String | Nome da coleção alterada |
 | entidadeId | String | ID do documento alterado |
-| acao | String | CADASTRO na carga inicial |
+| acao | String | `CADASTRO`, `EDICAO`, `ATIVACAO`, `DESATIVACAO` ou `CANCELAMENTO` |
 | dadosAnteriores | Map ou null | Estado anterior |
 | dadosNovos | Map ou null | Estado posterior |
 | dataHora | Timestamp | Instante da alteração |
@@ -155,11 +158,11 @@ Cada coleção contém ID do documento (String), `codigo` (String), `nome` (Stri
 
 ## 5. Integridade, consultas e datas
 
-- Firestore não garante unicidade de campos nem integridade dos IDs relacionados; o backend deverá validar referências e usar mecanismos transacionais para conflitos.
+- O cadastro de dispositivos valida a referência à sala e verifica os conflitos de identificador e de vínculo ativo na mesma transação da gravação.
 - Para detectar sobreposição, a condição é `inicioExistente < fimNovo` e `fimExistente > inicioNovo`, considerando sala, professor ou turma e estados que ocupam agenda. Horários adjacentes são permitidos.
-- Consultas por código de sala já utilizam `whereEqualTo` e `limit(1)`. Consultas planejadas incluem identificadorBLE, salaId, professorId, turmaId e intervalos de aula. Índices compostos deverão ser criados conforme consultas efetivamente adotadas.
+- As consultas por código de sala e identificador BLE usam `whereEqualTo`. A agenda filtra por sala, professor ou turma e compara horários na API.
 - Datas de aula são instantes absolutos, com apresentação no fuso local (America/Bahia). Horários de turnos são strings HH:mm, não timestamps.
-- Preferir desativação lógica para preservar referências. O bloqueio de desativação em caso de aulas futuras ainda não existe.
+- A desativação lógica preserva referências. Aulas em andamento ou futuras bloqueiam a desativação de salas, professores, disciplinas e turmas vinculados.
 
 ## 6. Importação dos dados
 
@@ -173,8 +176,8 @@ python database/importar_yanes.py credencial.json
 
 Não execute contra um banco de produção sem avaliar os dados existentes. Nunca versionar a credencial.
 
-## 7. Pendências
+## 7. Acesso direto ao Firestore
 
-Modelos Java das demais coleções, validações de referências, transações, estados definitivos das aulas, índices, autenticação/autorização e auditoria automática. O histórico de exemplo não implica que o backend já registre alterações.
+O painel e o aplicativo leem e gravam pela API. Publique as [regras do Firestore](../database/firestore.rules) no projeto Yanes para bloquear o acesso direto dos clientes às coleções. O backend utiliza a conta de serviço do Firebase Admin SDK.
 
-**Fonte:** [yanes_banco.json](../database/yanes_banco.json), [importar_yanes.py](../database/importar_yanes.py) e módulo Sala do backend.
+**Fontes** — [yanes_banco.json](../database/yanes_banco.json), [importar_yanes.py](../database/importar_yanes.py) e os módulos Sala e Dispositivo do backend.

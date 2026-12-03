@@ -7,6 +7,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
 import com.google.cloud.firestore.QuerySnapshot;
 import com.yanes.model.Sala;
+import com.yanes.config.Autor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,8 +22,10 @@ import org.springframework.stereotype.Repository;
 public class SalaRepository {
 
     private final CollectionReference colecao;
+    private final Firestore firestore;
 
     public SalaRepository(Firestore firestore) {
+        this.firestore = firestore;
         this.colecao = firestore.collection("salas");
     }
 
@@ -47,7 +50,7 @@ public class SalaRepository {
     public Optional<Sala> buscarPorId(String id)
             throws InterruptedException, ExecutionException {
 
-        DocumentSnapshot documento = colecao.document(id).get().get();
+        DocumentSnapshot documento = colecao.document(Banco.idValido(id)).get().get();
 
         if (!documento.exists()) {
             return Optional.empty();
@@ -91,7 +94,13 @@ public class SalaRepository {
         dados.put("ativo", sala.getAtivo());
         dados.put("criadoEm", sala.getCriadoEm());
 
-        documento.create(dados).get();
+        String autor = Autor.atual();
+        Banco.transacao(firestore, tx -> {
+            verificarCodigo(tx, sala.getCodigo(), documento.getId());
+            tx.create(documento, dados);
+            Banco.auditar(firestore, tx, documento, null, dados, "CADASTRO", autor);
+            return null;
+        });
 
         sala.setId(documento.getId());
 
@@ -101,20 +110,58 @@ public class SalaRepository {
     public Sala atualizar(Sala sala)
             throws InterruptedException, ExecutionException {
 
-        DocumentReference documento =
-                colecao.document(sala.getId());
-
-        documento.update(montarDados(sala)).get();
-
-        return sala;
+        DocumentReference documento = colecao.document(Banco.idValido(sala.getId()));
+        String autor = Autor.atual();
+        return Banco.transacao(firestore, tx -> {
+            var atual = Banco.existente(tx.get(documento).get(), "Sala");
+            verificarCodigo(tx, sala.getCodigo(), documento.getId());
+            var campos = montarDados(sala);
+            var depois = new HashMap<>(atual.getData());
+            depois.putAll(campos);
+            tx.update(documento, campos);
+            Banco.auditar(firestore, tx, documento, atual.getData(), depois, "EDICAO", autor);
+            Sala resultado = atual.toObject(Sala.class);
+            resultado.setId(documento.getId());
+            resultado.setCodigo(sala.getCodigo());
+            resultado.setNome(sala.getNome());
+            resultado.setBloco(sala.getBloco());
+            resultado.setAndar(sala.getAndar());
+            resultado.setCapacidade(sala.getCapacidade());
+            resultado.setDescricao(sala.getDescricao());
+            return resultado;
+        });
     }
 
-    public void alterarStatus(String id, Boolean ativo)
+    public Sala alterarStatus(String id, Boolean ativo)
             throws InterruptedException, ExecutionException {
 
-        colecao.document(id)
-                .update("ativo", ativo)
-                .get();
+        var documento = colecao.document(Banco.idValido(id));
+        String autor = Autor.atual();
+        return Banco.transacao(firestore, tx -> {
+            var atual = Banco.existente(tx.get(documento).get(), "Sala");
+            Sala sala = atual.toObject(Sala.class);
+            sala.setId(id);
+            if (ativo.equals(sala.getAtivo())) {
+                return sala;
+            }
+            if (!ativo) {
+                AgendaConsultas.bloquearDesativacao(firestore, tx, "salaId", id);
+            }
+            var depois = new HashMap<>(atual.getData());
+            depois.put("ativo", ativo);
+            tx.update(documento, "ativo", ativo);
+            Banco.auditar(firestore, tx, documento, atual.getData(), depois, ativo ? "ATIVACAO" : "DESATIVACAO", autor);
+            sala.setAtivo(ativo);
+            return sala;
+        });
+    }
+
+    private void verificarCodigo(com.google.cloud.firestore.Transaction tx, String codigo, String id)
+            throws InterruptedException, ExecutionException {
+        var iguais = tx.get(colecao.whereEqualTo("codigo", codigo).limit(2)).get();
+        if (iguais.getDocuments().stream().anyMatch(documento -> !documento.getId().equals(id))) {
+            throw Banco.conflito("Já existe uma sala com esse código.");
+        }
     }
 
     private Map<String, Object> montarDados(Sala sala) {
