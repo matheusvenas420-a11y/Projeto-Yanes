@@ -44,7 +44,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
-    private static final String URL_PADRAO = BuildConfig.DEBUG ? "http://127.0.0.1:8081" : "";
+    private static final String URL_PADRAO = "https://yanes-api-production.up.railway.app";
     private static final String BEACON_TESTE = "YANES-0001";
     private final BuscaBle busca = new BuscaBle();
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
