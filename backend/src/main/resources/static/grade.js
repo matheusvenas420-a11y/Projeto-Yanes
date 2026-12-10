@@ -7,9 +7,10 @@ const labels={codigo:'Código',nome:'Nome',temAndares:'Tem andares acima do tér
 let db={}, auth;
 const type=()=>el('tipo').value, opt=(s,v,t)=>s.add(new Option(t,v)), find=(c,id)=>db[c]?.find(r=>r.id===id)||{};
 const local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString(), date=d=>local(d).slice(0,10);
-async function api(route,method='GET',body){const r=await fetch('/api/'+route,{method,headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});const x=await r.json();if(!r.ok)throw Error(x.detail||x.message||'Falha ao salvar ou carregar');return x}
+async function api(route,method='GET',body){const r=await fetch('/api/'+route,{method,headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.status===204)return;const x=await r.json();if(!r.ok)throw Error(x.detail||x.message||'Falha ao salvar ou carregar');return x}
 function report(e){el('msg').textContent=e.message}
 const paginas = {
+    consulta: {titulo: 'Consultar cadastros', tipos: [], dados: Object.keys(names)},
     campus: {titulo: 'Campus', tipos: ['blocos', 'salas', 'inventario-beacons'], dados: ['blocos', 'salas', 'inventario-beacons']},
     academico: {titulo: 'Acadêmico', tipos: ['cursos', 'turnos', 'turmas', 'disciplinas', 'professores']},
     grade: {titulo: 'Grade horária', tipos: ['aulas'], dados: Object.keys(names).filter(k => k !== 'inventario-beacons')}
@@ -40,8 +41,13 @@ async function load(atualizar = true) {
     const dados = await Promise.all(keys.map(async k => [k, await api(k)]));
     if (versao !== versaoNavegacao) return;
     Object.assign(db, Object.fromEntries(dados));
-    records();
-    if (pagina === 'grade') filters();
+    if (pagina === 'consulta') consultarCadastros();
+    else {
+        const params = new URLSearchParams(location.search);
+        if (secao.tipos.includes(params.get('tipo'))) el('tipo').value = params.get('tipo');
+        records(atualizar ? '' : params.get('registro'));
+        if (pagina === 'grade') filters();
+    }
 }
 
 function mostrarCadastros(mostrar) {
@@ -55,11 +61,13 @@ async function navegar() {
     selecionarPagina();
     mostrarCadastros(false);
     el('calendario').hidden = true;
+    if (el('consulta')) el('consulta').hidden = true;
     el('msg').textContent = 'Carregando…';
     try {
-        await load(false);
+        await load(pagina === 'consulta');
         if (versao !== versaoNavegacao) return;
-        mostrarCadastros(true);
+        mostrarCadastros(pagina !== 'consulta');
+        if (el('consulta')) el('consulta').hidden = pagina !== 'consulta';
         el('calendario').hidden = pagina !== 'grade';
         el('msg').textContent = '';
     } catch (erro) {
@@ -89,7 +97,8 @@ function mostrarPainel() {
     el('login').reset();
     el('login').hidden = true;
     el('painel').hidden = false;
-    mostrarCadastros(true);
+    mostrarCadastros(pagina !== 'consulta');
+    if (el('consulta')) el('consulta').hidden = pagina !== 'consulta';
     el('calendario').hidden = pagina !== 'grade';
     el('msg').textContent = '';
 }
@@ -121,7 +130,7 @@ el('login').onsubmit = async event => {
     try {
         const sdk = await firebase();
         await sdk.signInWithEmailAndPassword(auth, form.elements.email.value.trim(), form.elements.senha.value);
-        await load();
+        await load(false);
         mostrarPainel();
     } catch (err) {
         if (auth) await auth.signOut();
@@ -135,7 +144,7 @@ async function restaurar() {
     try {
         await firebase();
         await auth.authStateReady();
-        if (auth.currentUser) { await load(); mostrarPainel(); }
+        if (auth.currentUser) { await load(false); mostrarPainel(); }
     } catch (err) { report(err); }
     finally { el('login').querySelector('button').disabled = false; if (el('painel').hidden) el('login').hidden = false; }
 }
@@ -160,7 +169,7 @@ function atualizarBeacons(form, salaId, selecionado) {
     campo.parentElement.firstChild.textContent = 'Beacon';
 }
 function title(r){if(r.identificadorBLE)return r.identificadorBLE+' · '+estadoBeacon(r);return r.nome||[new Date(r.inicio).toLocaleString('pt-BR'),find('turmas',r.turmaId).nome].join(' · ')}
-function records(){const s=el('registro');s.replaceChildren();opt(s,'','Novo registro');for(const r of db[type()].filter(r=>r.status!=='CANCELADA'))opt(s,r.id,title(r));editor()}
+function records(id){const s=el('registro');s.replaceChildren();opt(s,'','Novo registro');for(const r of db[type()].filter(r=>r.status!=='CANCELADA'))opt(s,r.id,title(r));if(typeof id==='string'&&[...s.options].some(o=>o.value===id))s.value=id;editor()}
 function control(parent,key,choices,value,all=false){const l=make('label');l.textContent=labels[key]||key;const c=make(choices?'select':'input');c.name=key;if(choices){opt(c,'',all?'Todos':'Selecione');for(const [v,t] of choices)opt(c,v,t)}else if(['inicio','fim','horarioInicio','horarioFim'].includes(key))c.type='time';else if(key==='data')c.type='date';else if(['semestre','capacidade'].includes(key))c.type='number';c.value=value??'';l.append(c);parent.append(l);return c}
 const choices=k=>db[k].filter(r=>r.ativo!==false).map(r=>[r.id,r.nome]);
 const rotuloAndar = n => Number(n) === 0 ? 'Térreo' : n + 'º andar';
@@ -183,14 +192,109 @@ function editarAndares(form, andares = []) {
     tem.onchange = atualizar;
     atualizar();
 }
-function editor(){const f=el('editor'),k=type(),id=el('registro').value,r=find(k,id);f.replaceChildren();for(const key of fields[k].split(' ')){if(key==='andares'){editarAndares(f,r.andares);continue}let v=r[key],list=refs[key]?choices(refs[key]):null;if(key==='bloco')list=db.blocos.map(b=>[b.codigo,b.nome]);if(key==='andar'){const andares=andaresDoBloco(f.elements.bloco.value);list=andares.map(n=>[n,rotuloAndar(n)]);if(apenasTerreo(andares))v=0;}if(key==='disciplinaId')list=choices('disciplinas').filter(([id])=>find('disciplinas',id).cursoId===find('turmas',f.elements.turmaId.value).cursoId);if(k==='turnos'&&key==='nome')list=[...new Set(['Matutino','Vespertino','Noturno',...(v?[v]:[])])].map(n=>[n,n]);if(key==='identificadorBLE'&&k==='salas')list=[];if(k==='aulas'&&r.inicio){if(key==='data')v=date(new Date(r.inicio));if(['inicio','fim'].includes(key))v=local(new Date(r[key])).slice(11,16)}const c=control(f,key,list,v);c.required=!['descricao','capacidade'].includes(key)&&!(k==='salas'&&key==='identificadorBLE');if(k==='salas'&&key==='andar')c.onchange=()=>atualizarBeacons(f,id,f.elements.identificadorBLE.value);if(key==='identificadorBLE')c.pattern='YANES-[A-Z0-9][A-Z0-9:_\\-]{0,57}';if(key==='bloco'||key==='turmaId')c.onchange=()=>{const dest=f.elements[key==='bloco'?'andar':'disciplinaId'];dest.replaceChildren();opt(dest,'','Selecione');if(key==='bloco'){const andares=andaresDoBloco(c.value);for(const n of andares)opt(dest,n,rotuloAndar(n));if(apenasTerreo(andares))dest.value='0';atualizarBeacons(f,id,f.elements.identificadorBLE?.value);}else for(const d of db.disciplinas.filter(d=>d.ativo&&d.cursoId===find('turmas',c.value).cursoId))opt(dest,d.id,d.nome)}}if(k==='salas')atualizarBeacons(f,id,db['inventario-beacons'].find(b=>b.ativo&&b.salaId===id)?.identificadorBLE);if(k==='inventario-beacons'&&id){for(const c of f.elements)c.disabled=true;const estado=make('p');estado.textContent=estadoBeacon(r);f.append(estado);return}const b=make('button');b.textContent='Salvar';f.append(b)}
+function editor(){const f=el('editor'),k=type(),id=el('registro').value,r=find(k,id);f.replaceChildren();for(const key of fields[k].split(' ')){if(key==='andares'){editarAndares(f,r.andares);continue}let v=r[key]??(k==='inventario-beacons'&&r.salaId?find('salas',r.salaId)[key]:undefined),list=refs[key]?choices(refs[key]):null;if(key==='bloco')list=db.blocos.map(b=>[b.codigo,b.nome]);if(key==='andar'){const andares=andaresDoBloco(f.elements.bloco.value);list=andares.map(n=>[n,rotuloAndar(n)]);if(apenasTerreo(andares))v=0;}if(key==='disciplinaId')list=choices('disciplinas').filter(([id])=>find('disciplinas',id).cursoId===find('turmas',f.elements.turmaId.value).cursoId);if(k==='turnos'&&key==='nome')list=[...new Set(['Matutino','Vespertino','Noturno',...(v?[v]:[])])].map(n=>[n,n]);if(key==='identificadorBLE'&&k==='salas')list=[];if(k==='aulas'&&r.inicio){if(key==='data')v=date(new Date(r.inicio));if(['inicio','fim'].includes(key))v=local(new Date(r[key])).slice(11,16)}const c=control(f,key,list,v);c.required=!['descricao','capacidade'].includes(key)&&!(k==='salas'&&key==='identificadorBLE');if(k==='salas'&&key==='andar')c.onchange=()=>atualizarBeacons(f,id,f.elements.identificadorBLE.value);if(key==='identificadorBLE')c.pattern='YANES-[A-Z0-9][A-Z0-9:_\\-]{0,57}';if(key==='bloco'||key==='turmaId')c.onchange=()=>{const dest=f.elements[key==='bloco'?'andar':'disciplinaId'];dest.replaceChildren();opt(dest,'','Selecione');if(key==='bloco'){const andares=andaresDoBloco(c.value);for(const n of andares)opt(dest,n,rotuloAndar(n));if(apenasTerreo(andares))dest.value='0';atualizarBeacons(f,id,f.elements.identificadorBLE?.value);}else for(const d of db.disciplinas.filter(d=>d.ativo&&d.cursoId===find('turmas',c.value).cursoId))opt(dest,d.id,d.nome)}}if(k==='salas')atualizarBeacons(f,id,db['inventario-beacons'].find(b=>b.ativo&&b.salaId===id)?.identificadorBLE);if(k==='inventario-beacons'&&id){f.elements.identificadorBLE.readOnly=true;const estado=make('p');estado.textContent=estadoBeacon(r);f.append(estado);}const b=make('button');b.textContent='Salvar';f.append(b)}
 el('tipo').onchange=records;el('registro').onchange=editor;
 el('editor').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),k=type(),id=el('registro').value;try{if(k==='blocos'){const anteriores=find(k,id).andares||[];const total=d.temAndares==='sim'?Number(d.quantidadeAndares):0;d.andares=[...anteriores.filter(n=>n<0),...Array.from({length:total+1},(_,n)=>n)];delete d.temAndares;delete d.quantidadeAndares}for(const p of ['semestre','andar','capacidade'])if(p in d)d[p]=d[p]===''?null:Number(d[p]);if(k==='aulas'){for(const p of ['inicio','fim'])d[p]=new Date(d.data+'T'+d[p]).toISOString();if(d.inicio>=d.fim)throw Error('O fim deve ser posterior ao início.');el('semana').value=d.data;delete d.data}f.querySelector('button').disabled=true;await api(k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',d);await load();el('msg').textContent='Registro salvo.'}catch(err){report(err)}finally{f.querySelector('button').disabled=false}};
 function filters(){const box=el('filtros'),prev=Object.fromEntries([...box.querySelectorAll('select')].map(s=>[s.name,s.value]));box.replaceChildren();for(const k of ['cursoId','turmaId','turnoId','professorId','bloco','salaId'])control(box,k,k==='bloco'?db.blocos.map(b=>[b.codigo,b.nome]):choices(refs[k]),prev[k],true).onchange=render;render()}
 el('semana').value=date(new Date());el('semana').onchange=render;
 function render(){const grid=el('grade');grid.replaceChildren();if(!el('semana').value)return;const day=new Date(el('semana').value+'T12:00');day.setDate(day.getDate()-(day.getDay()+6)%7);for(let i=0;i<7;i++,day.setDate(day.getDate()+1)){const col=make('article'),h=make('strong');h.textContent=day.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});col.append(h);for(const a of db.aulas){const t=find('turmas',a.turmaId),s=find('salas',a.salaId),row={...a,cursoId:t.cursoId,turnoId:t.turnoId,bloco:s.bloco};if(a.status==='CANCELADA'||date(new Date(a.inicio))!==date(day)||[...el('filtros').querySelectorAll('select')].some(f=>f.value&&row[f.name]!==f.value))continue;const p=make('p');p.textContent=[local(new Date(a.inicio)).slice(11,16)+'–'+local(new Date(a.fim)).slice(11,16),find('disciplinas',a.disciplinaId).nome,t.nome,find('professores',a.professorId).nome,s.nome].join('\n');col.append(p)}grid.append(col)}}
 
+
+const categorias = {...names, andares:'Andares'};
+const texto = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const nomeRegistro = (tipo, id) => find(tipo,id).nome || id || '—';
+const dataAula = value => value ? new Date(value).toLocaleString('pt-BR') : '—';
+function dadosConsulta(tipo, r) {
+    const sala = tipo==='salas' ? r : find('salas',r.salaId);
+    const bloco = r.bloco ?? sala.bloco ?? (tipo==='blocos'?r.codigo:null);
+    const andar = r.andar ?? sala.andar;
+    const turma = tipo==='turmas'?r:find('turmas',r.turmaId);
+    const local = db.blocos?.find(b=>b.codigo===bloco)?.nome || bloco;
+    const campos = {};
+    if(r.codigo) campos.Código=r.codigo;
+    if(r.matricula) campos.Matrícula=r.matricula;
+    if(local) campos.Bloco=local;
+    if(andar!=null) campos.Andar=rotuloAndar(andar);
+    if(r.andares) campos.Andares=r.andares.map(rotuloAndar).join(', ');
+    if(tipo==='andares') campos.Salas=db.salas.filter(s=>s.bloco===bloco&&s.andar===andar).map(s=>s.nome).join(', ')||'—';
+    if(tipo==='salas') {
+        campos.Beacon=db['inventario-beacons'].find(b=>b.salaId===r.id&&b.ativo)?.identificadorBLE||'Sem beacon';
+        campos.Capacidade=r.capacidade;
+    }
+    if(r.salaId) campos.Sala=nomeRegistro('salas',r.salaId);
+    if(r.cursoId||turma.cursoId) campos.Curso=nomeRegistro('cursos',r.cursoId||turma.cursoId);
+    if(turma.turnoId) campos.Turno=nomeRegistro('turnos',turma.turnoId);
+    if(r.horarioInicio) campos.Horário=r.horarioInicio+'–'+r.horarioFim;
+    if(r.semestre) campos.Semestre=r.semestre;
+    if(r.turmaId) campos.Turma=nomeRegistro('turmas',r.turmaId);
+    if(r.disciplinaId) campos.Matéria=nomeRegistro('disciplinas',r.disciplinaId);
+    if(r.professorId) campos.Professor=nomeRegistro('professores',r.professorId);
+    if(r.inicio) {campos.Início=dataAula(r.inicio);campos.Fim=dataAula(r.fim);}
+    if(r.descricao) campos.Descrição=r.descricao;
+    campos.Situação=tipo==='inventario-beacons'?estadoBeacon(r):r.status||(r.ativo===false?'Inativo':'Ativo');
+    return {bloco,campos};
+}
+function consultarCadastros() {
+    const tipo=el('categoria').value;
+    const registros=tipo==='andares'?db.blocos.flatMap(b=>(b.andares||[]).map(andar=>({id:b.id,bloco:b.codigo,andar,nome:rotuloAndar(andar)}))):db[tipo]||[];
+    const itens=registros.map(r=>({r,...dadosConsulta(tipo,r)}));
+    const preencher=(id, opcoes)=> {
+        const select=el(id), anterior=select.value;
+        select.replaceChildren();
+        opt(select,'','Todos');
+        for(const [v,t] of opcoes) opt(select,v,t);
+        select.value=opcoes.some(([v])=>v===anterior)?anterior:'';
+    };
+    preencher('local-consulta',[...new Map(itens.filter(i=>i.bloco).map(i=>[i.bloco,i.campos.Bloco]))]);
+    preencher('situacao-consulta',[...new Set(itens.map(i=>i.campos.Situação))].map(s=>[s,s]));
+    const busca=texto(el('busca').value.trim());
+    const lista=el('resultado-consulta');
+    lista.replaceChildren();
+    for(const {r,bloco,campos} of itens){
+        const titulo=r.nome||r.identificadorBLE||campos.Matéria||r.id;
+        if(!texto([titulo,...Object.values(campos)].join(' ')).includes(busca)) continue;
+        if(el('local-consulta').value&&el('local-consulta').value!==bloco) continue;
+        if(el('situacao-consulta').value&&el('situacao-consulta').value!==campos.Situação) continue;
+        const detalhe=make('details'), resumo=make('summary'), dados=make('dl');
+        resumo.textContent=titulo+' · '+campos.Situação;
+        detalhe.append(resumo,dados);
+        for(const [nome,valor] of Object.entries(campos)){
+            if(valor==null)continue;
+            const dt=make('dt'),dd=make('dd');dt.textContent=nome;dd.textContent=valor;dados.append(dt,dd);
+        }
+        const cadastro=tipo==='andares'?'blocos':tipo;
+        const destino=cadastro==='aulas'?'grade':paginas.campus.tipos.includes(cadastro)?'campus':'academico';
+        if(r.status!=='CANCELADA'){
+            const link=make('a');link.textContent=tipo==='andares'?'Editar bloco':'Editar';
+            link.href='?'+new URLSearchParams({pagina:destino,tipo:cadastro,registro:r.id});
+            link.onclick=event=>{
+                if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+                event.preventDefault();history.pushState(null,'',link.href);navegar();
+            };
+            detalhe.append(link);
+        }
+        if(tipo!=='andares'){
+            const excluir=make('button');excluir.type='button';excluir.textContent='Excluir';
+            excluir.onclick=async()=>{
+                if(!confirm('Excluir definitivamente '+titulo+'?'))return;
+                excluir.disabled=true;
+                try{await api(tipo+'/'+encodeURIComponent(r.id),'DELETE');await load();el('msg').textContent='Registro excluído.';}
+                catch(erro){report(erro);excluir.disabled=false;}
+            };
+            detalhe.append(excluir);
+        }
+        lista.append(detalhe);
+    }
+    if(!lista.children.length)lista.textContent='Nenhum cadastro encontrado.';
+}
+if(el('consulta')){
+    for(const [tipo,nome] of Object.entries(categorias))opt(el('categoria'),tipo,nome);
+    el('busca').oninput=consultarCadastros;
+    for(const id of ['categoria','local-consulta','situacao-consulta'])el(id).onchange=consultarCadastros;
+}
 restaurar();
+
+
 
 
 

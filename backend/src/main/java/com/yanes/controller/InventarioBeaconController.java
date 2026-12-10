@@ -54,5 +54,31 @@ public class InventarioBeaconController {
         });
     }
 
+    @PutMapping("/{id}")
+    public Map<String, Object> editar(@PathVariable String id, @RequestBody Cadastro dto)
+            throws InterruptedException, ExecutionException {
+        if (dto.bloco() == null || dto.andar() == null) throw Banco.invalido("Selecione bloco e andar.");
+        var ref = banco.documento("dispositivos", id);
+        String autor = Autor.atual();
+        return banco.transacao(tx -> {
+            var atual = Banco.existente(tx.get(ref).get(), "Beacon");
+            var blocos = tx.get(banco.consulta("blocos").whereEqualTo("codigo", dto.bloco())).get();
+            if (blocos.isEmpty() || !(blocos.getDocuments().get(0).get("andares") instanceof List<?> andares)
+                    || !andares.contains(dto.andar().longValue())) throw Banco.invalido("Selecione um bloco e um andar cadastrados.");
+            String salaId = atual.getString("salaId");
+            if (salaId != null) {
+                var sala = tx.get(banco.documento("salas", salaId)).get();
+                if (!dto.bloco().equals(sala.getString("bloco")) || !Long.valueOf(dto.andar()).equals(sala.getLong("andar"))) {
+                    throw Banco.conflito("Remova o vínculo com a sala antes de mudar o local do beacon.");
+                }
+            }
+            var dados = new LinkedHashMap<>(atual.getData());
+            dados.put("bloco", dto.bloco());
+            dados.put("andar", dto.andar());
+            banco.gravar(tx, ref, atual.getData(), dados, "EDICAO", autor);
+            return Banco.resposta(id, dados);
+        });
+    }
+
     public record Cadastro(String identificadorBLE, String bloco, Integer andar) {}
 }
