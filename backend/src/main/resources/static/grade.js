@@ -48,6 +48,27 @@ function mostrarPainel() {
     el('painel').hidden = false;
     el('msg').textContent = '';
 }
+el('recuperar').onclick = async event => {
+    const email = el('login').elements.email;
+    email.value = email.value.trim();
+    if (!email.reportValidity()) { email.focus(); return; }
+    const button = event.currentTarget;
+    button.disabled = true;
+    el('msg').textContent = 'Solicitando o link de recuperação…';
+    try {
+        const sdk = await firebase();
+        auth.languageCode = 'pt-BR';
+        await sdk.sendPasswordResetEmail(auth, email.value);
+    } catch (err) {
+        if (err.code !== 'auth/user-not-found') {
+            el('msg').textContent = err.code === 'auth/too-many-requests'
+                ? 'Muitas tentativas. Aguarde um pouco antes de tentar novamente.'
+                : 'Não foi possível solicitar o link. Confira sua conexão e tente novamente.';
+            return;
+        }
+    } finally { button.disabled = false; }
+    el('msg').textContent = 'Se houver uma conta com esse e-mail, você receberá um link para criar outra senha. Confira também a pasta de spam.';
+};
 el('login').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget, button = form.querySelector('button');
@@ -85,4 +106,5 @@ el('semana').value=date(new Date());el('semana').onchange=render;
 function render(){const grid=el('grade');grid.replaceChildren();if(!el('semana').value)return;const day=new Date(el('semana').value+'T12:00');day.setDate(day.getDate()-(day.getDay()+6)%7);for(let i=0;i<7;i++,day.setDate(day.getDate()+1)){const col=make('article'),h=make('strong');h.textContent=day.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});col.append(h);for(const a of db.aulas){const t=find('turmas',a.turmaId),s=find('salas',a.salaId),row={...a,cursoId:t.cursoId,turnoId:t.turnoId,bloco:s.bloco};if(a.status==='CANCELADA'||date(new Date(a.inicio))!==date(day)||[...el('filtros').querySelectorAll('select')].some(f=>f.value&&row[f.name]!==f.value))continue;const p=make('p');p.textContent=[local(new Date(a.inicio)).slice(11,16)+'–'+local(new Date(a.fim)).slice(11,16),find('disciplinas',a.disciplinaId).nome,t.nome,find('professores',a.professorId).nome,s.nome].join('\n');col.append(p)}grid.append(col)}}
 
 restaurar();
+
 
