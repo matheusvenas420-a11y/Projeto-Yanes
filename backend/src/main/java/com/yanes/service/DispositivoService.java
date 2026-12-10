@@ -62,18 +62,23 @@ public class DispositivoService {
             throws InterruptedException, ExecutionException {
 
         String identificador = normalizarIdentificador(identificadorBLE);
+        Sala sala = localizarSala(identificador);
+        var agenda = aulas.agendaDaSala(sala.getId());
+        return new BeaconResponseDTO(identificador, salaMapper.paraResponse(sala), agenda.disponivel(), agenda.aulaAtual(), agenda.proximasAulas());
+    }
+
+    public Sala localizarSala(String identificadorBLE) throws InterruptedException, ExecutionException {
+        String identificador = normalizarIdentificador(identificadorBLE);
         Dispositivo dispositivo = dispositivos.buscarPorIdentificador(identificador)
                 .filter(Dispositivo::ativo)
                 .filter(encontrado -> encontrado.salaId() != null && !encontrado.salaId().isBlank())
                 .orElseThrow(this::beaconIndisponivel);
 
-        Sala sala = salas.buscarPorId(dispositivo.salaId())
+        return salas.buscarPorId(dispositivo.salaId())
                 .filter(encontrada -> Boolean.TRUE.equals(encontrada.getAtivo()))
                 .orElseThrow(this::beaconIndisponivel);
 
-        var agenda = aulas.agendaDaSala(sala.getId());
-        return new BeaconResponseDTO(dispositivo.identificadorBLE(), salaMapper.paraResponse(sala), agenda.disponivel(),
-                agenda.aulaAtual(), agenda.proximasAulas());
+
     }
 
     public List<DispositivoResponseDTO> listar() throws InterruptedException, ExecutionException {

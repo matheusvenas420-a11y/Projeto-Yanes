@@ -50,6 +50,13 @@ public class CadastroAcademicoService {
             if (tx.get(iguais).get().getDocuments().stream().anyMatch(item -> !item.getId().equals(documento.getId()))) {
                 throw Banco.conflito("Já existe um cadastro com esse " + chave + ".");
             }
+            if (colecao.equals("blocos") && antes != null) {
+                if (!depois.get("codigo").equals(antes.get("codigo"))) throw Banco.conflito("O código do bloco é permanente.");
+                var salas = tx.get(banco.consulta("salas").whereEqualTo("bloco", depois.get("codigo"))).get();
+                for (var sala : salas) if (sala.getLong("andar") != null && !dto.andares().contains(sala.getLong("andar").intValue()))
+                    throw Banco.conflito("Um andar removido ainda possui salas.");
+            }
+            if (colecao.equals("disciplinas")) Banco.exigirAtivo(tx.get(banco.documento("cursos", dto.cursoId())).get(), "Curso");
             if (colecao.equals("turmas")) {
                 validarVinculos(tx, depois);
             }
@@ -115,6 +122,11 @@ public class CadastroAcademicoService {
             }
             campos.put("codigo", codigo);
         }
+        if (colecao.equals("blocos")) {
+            if (dto.andares() == null || dto.andares().isEmpty()) throw Banco.invalido("Informe os andares do bloco.");
+            campos.put("andares", new java.util.ArrayList<>(dto.andares()));
+        }
+        if (colecao.equals("disciplinas")) campos.put("cursoId", Banco.idValido(dto.cursoId()));
         if (colecao.equals("turmas")) {
             campos.put("cursoId", Banco.idValido(dto.cursoId()));
             campos.put("turnoId", Banco.idValido(dto.turnoId()));
@@ -145,6 +157,6 @@ public class CadastroAcademicoService {
     }
 
     public record CadastroRequest(@Size(max = 30) String codigo, @Size(max = 100) String nome,
-            String horarioInicio, String horarioFim, String cursoId, String turnoId, @Positive Integer semestre) {
+            String horarioInicio, String horarioFim, String cursoId, String turnoId, @Positive Integer semestre, java.util.Set<Integer> andares) {
     }
 }

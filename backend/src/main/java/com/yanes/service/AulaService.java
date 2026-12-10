@@ -88,9 +88,11 @@ public class AulaService {
             }
             Banco.exigirAtivo(tx.get(sala).get(), "Sala");
             Banco.exigirAtivo(tx.get(professor).get(), "Professor");
-            Banco.exigirAtivo(tx.get(disciplina).get(), "Disciplina");
+            var materia = tx.get(disciplina).get();
+            Banco.exigirAtivo(materia, "Disciplina");
             var dadosTurma = tx.get(turma).get();
             Banco.exigirAtivo(dadosTurma, "Turma");
+            if (!dadosTurma.getString("cursoId").equals(materia.getString("cursoId"))) throw Banco.invalido("Associe a matéria ao curso da turma.");
             Banco.exigirAtivo(tx.get(banco.documento("cursos", dadosTurma.getString("cursoId"))).get(), "Curso da turma");
             Banco.exigirAtivo(tx.get(banco.documento("turnos", dadosTurma.getString("turnoId"))).get(), "Turno da turma");
 

@@ -74,7 +74,7 @@ public class SalaService {
         Sala sala = salaMapper.paraEntidade(dto);
 
         return salaMapper.paraResponse(
-                salaRepository.cadastrar(sala)
+                salaRepository.cadastrar(sala, dto.identificadorBLE)
         );
     }
 
@@ -87,7 +87,7 @@ public class SalaService {
         salaMapper.atualizarEntidade(dto, sala);
 
         return salaMapper.paraResponse(
-                salaRepository.atualizar(sala)
+                salaRepository.atualizar(sala, dto.identificadorBLE)
         );
     }
 

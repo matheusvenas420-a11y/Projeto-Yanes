@@ -106,6 +106,7 @@ public class DispositivoRepository {
             var sala = tx.get(salas.document(salaId)).get();
             Banco.existente(sala, "Sala");
             if (dispositivo.ativo()) {
+                if (!salaId.equals(dispositivo.salaId())) throw Banco.conflito("Substitua primeiro o beacon da sala de origem.");
                 validarVinculo(tx, sala, id);
             }
             Map<String, Object> depois = new HashMap<>(atual.getData());
@@ -128,6 +129,7 @@ public class DispositivoRepository {
             if (dispositivo.ativo() == ativo) {
                 return dispositivo;
             }
+            if (!ativo && Boolean.TRUE.equals(tx.get(salas.document(dispositivo.salaId())).get().getBoolean("ativo"))) throw Banco.conflito("Substitua o beacon no cadastro da sala.");
             if (ativo) {
                 validarVinculo(tx, tx.get(salas.document(Banco.idValido(dispositivo.salaId()))).get(), id);
             }

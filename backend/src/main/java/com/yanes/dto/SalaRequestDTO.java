@@ -15,6 +15,7 @@ public class SalaRequestDTO {
     private String nome;
 
     private String bloco;
+    public String identificadorBLE;
 
     private Integer andar;
 

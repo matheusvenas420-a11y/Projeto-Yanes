@@ -71,6 +71,14 @@ public class DispositivoController {
         return dispositivoService.consultarBeacon(identificadorBLE);
     }
 
+    @GetMapping("/beacons/{identificadorBLE}/sala")
+    public SalaProxima identificar(@PathVariable("identificadorBLE") String id) throws InterruptedException, ExecutionException {
+        var sala = dispositivoService.localizarSala(id);
+        return new SalaProxima(sala.getCodigo(), sala.getNome(), sala.getBloco(), sala.getAndar());
+    }
+
+    public record SalaProxima(String codigo, String nome, String bloco, Integer andar) {}
+
     public record EdicaoRequest(@NotBlank @Size(max = 100) String modelo, @NotBlank String salaId,
             @Size(max = 500) String descricao) {
     }

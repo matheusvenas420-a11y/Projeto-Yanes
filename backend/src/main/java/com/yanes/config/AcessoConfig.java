@@ -34,22 +34,21 @@ public class AcessoConfig {
                 String caminho = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
                 boolean consulta = request.getMethod().equals("GET") || request.getMethod().equals("HEAD");
                 boolean perfil = caminho.equals("/api/usuarios/me");
-                boolean admin = !consulta || privada(caminho, "/api/usuarios") || privada(caminho, "/api/historico")
-                        || privada(caminho, "/api/aulas") || privada(caminho, "/api/teste")
-                        || privada(caminho, "/api/dispositivos");
-                if (request.getMethod().equals("OPTIONS") || (!admin && !perfil)) {
+                boolean admin = !consulta || !perfil;
+                if (request.getMethod().equals("OPTIONS") || (consulta && (caminho.equals("/api/beacons/{identificadorBLE}")
+                        || caminho.equals("/api/beacons/{identificadorBLE}/sala")))) {
                     return true;
                 }
 
                 String autorizacao = request.getHeader("Authorization");
                 if (autorizacao == null || !autorizacao.startsWith("Bearer ") || autorizacao.length() <= 7) {
-                    erro(response, 401, "Informe um token Firebase no cabeçalho Authorization.");
+                    erro(response, 401, "Entre no painel para acessar esta operação.");
                     return false;
                 }
                 try {
                     var identidade = tokens.verificar(autorizacao.substring(7));
                     var usuario = usuarios.autorizar(identidade, adminInicial);
-                    if (usuario.isEmpty() || (admin && !perfil && !usuario.get().equals("ADMIN"))) {
+                    if (usuario.isEmpty() || (admin && !usuario.get().equals("ADMIN"))) {
                         erro(response, 403, "A conta não tem permissão para esta operação.");
                         return false;
                     }
@@ -109,3 +108,4 @@ public class AcessoConfig {
         };
     }
 }
+

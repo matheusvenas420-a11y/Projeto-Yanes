@@ -84,7 +84,7 @@ public class SalaRepository {
         return Optional.of(sala);
     }
 
-    public Sala cadastrar(Sala sala)
+    public Sala cadastrar(Sala sala, String beacon)
             throws InterruptedException, ExecutionException {
 
         DocumentReference documento = colecao.document();
@@ -97,6 +97,7 @@ public class SalaRepository {
         String autor = Autor.atual();
         Banco.transacao(firestore, tx -> {
             verificarCodigo(tx, sala.getCodigo(), documento.getId());
+            vincular(tx, documento, sala, beacon, autor);
             tx.create(documento, dados);
             Banco.auditar(firestore, tx, documento, null, dados, "CADASTRO", autor);
             return null;
@@ -107,7 +108,7 @@ public class SalaRepository {
         return sala;
     }
 
-    public Sala atualizar(Sala sala)
+    public Sala atualizar(Sala sala, String beacon)
             throws InterruptedException, ExecutionException {
 
         DocumentReference documento = colecao.document(Banco.idValido(sala.getId()));
@@ -118,6 +119,7 @@ public class SalaRepository {
             var campos = montarDados(sala);
             var depois = new HashMap<>(atual.getData());
             depois.putAll(campos);
+            vincular(tx, documento, sala, beacon, autor);
             tx.update(documento, campos);
             Banco.auditar(firestore, tx, documento, atual.getData(), depois, "EDICAO", autor);
             Sala resultado = atual.toObject(Sala.class);
@@ -132,6 +134,33 @@ public class SalaRepository {
         });
     }
 
+    private void vincular(com.google.cloud.firestore.Transaction tx, DocumentReference salaRef, Sala sala, String beacon, String autor) throws InterruptedException, ExecutionException {
+        var blocos = tx.get(firestore.collection("blocos").whereEqualTo("codigo", sala.getBloco())).get();
+        if (blocos.isEmpty() || sala.getAndar() == null || !((List<?>) blocos.getDocuments().get(0).get("andares")).contains(sala.getAndar().longValue()))
+            throw Banco.invalido("Selecione um bloco e um andar cadastrados.");
+        var dispositivos = firestore.collection("dispositivos");
+        var atuais = tx.get(dispositivos.whereEqualTo("salaId", salaRef.getId()).whereEqualTo("ativo", true)).get();
+        if (beacon == null && !atuais.isEmpty()) return;
+        if (beacon == null || !beacon.matches("YANES-[A-Z0-9][A-Z0-9:_-]{0,57}")) throw Banco.invalido("Informe o nome BLE anunciado, por exemplo YANES-0001.");
+        var iguais = tx.get(dispositivos.whereEqualTo("identificadorBLE", beacon)).get();
+        var ref = iguais.isEmpty() ? dispositivos.document() : iguais.getDocuments().get(0).getReference();
+        if (!iguais.isEmpty() && Boolean.TRUE.equals(iguais.getDocuments().get(0).getBoolean("ativo"))) {
+            if (salaRef.getId().equals(iguais.getDocuments().get(0).getString("salaId"))) return;
+            throw Banco.conflito("Beacon ativo em outra sala.");
+        }
+        for (var antigo : atuais) {
+            tx.update(antigo.getReference(), "ativo", false);
+        }
+        var dados = iguais.isEmpty() ? new HashMap<String,Object>() : new HashMap<>(iguais.getDocuments().get(0).getData());
+        dados.put("identificadorBLE", beacon);
+        dados.put("salaId", salaRef.getId());
+        dados.put("ativo", true);
+        dados.putIfAbsent("modelo", "BLE");
+        dados.putIfAbsent("criadoEm", com.google.cloud.Timestamp.now());
+        tx.set(ref, dados);
+        Banco.auditar(firestore, tx, ref, iguais.isEmpty() ? null : iguais.getDocuments().get(0).getData(), dados, "ASSOCIACAO", autor);
+    }
+
     public Sala alterarStatus(String id, Boolean ativo)
             throws InterruptedException, ExecutionException {
 
@@ -144,6 +173,7 @@ public class SalaRepository {
             if (ativo.equals(sala.getAtivo())) {
                 return sala;
             }
+            if (ativo && tx.get(firestore.collection("dispositivos").whereEqualTo("salaId", id).whereEqualTo("ativo", true)).get().isEmpty()) throw Banco.conflito("Associe um beacon antes de ativar a sala.");
             if (!ativo) {
                 AgendaConsultas.bloquearDesativacao(firestore, tx, "salaId", id);
             }
