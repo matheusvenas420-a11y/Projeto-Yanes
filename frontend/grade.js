@@ -192,12 +192,12 @@ function editarAndares(form, andares = []) {
     tem.onchange = atualizar;
     atualizar();
 }
-function editor(){const f=el('editor'),k=type(),id=el('registro').value,r=find(k,id);f.replaceChildren();for(const key of fields[k].split(' ')){if(key==='andares'){editarAndares(f,r.andares);continue}let v=r[key]??(k==='inventario-beacons'&&r.salaId?find('salas',r.salaId)[key]:undefined),list=refs[key]?choices(refs[key]):null;if(key==='bloco')list=db.blocos.map(b=>[b.codigo,b.nome]);if(key==='andar'){const andares=andaresDoBloco(f.elements.bloco.value);list=andares.map(n=>[n,rotuloAndar(n)]);if(apenasTerreo(andares))v=0;}if(key==='disciplinaId')list=choices('disciplinas').filter(([id])=>find('disciplinas',id).cursoId===find('turmas',f.elements.turmaId.value).cursoId);if(k==='turnos'&&key==='nome')list=[...new Set(['Matutino','Vespertino','Noturno',...(v?[v]:[])])].map(n=>[n,n]);if(key==='identificadorBLE'&&k==='salas')list=[];if(k==='aulas'&&r.inicio){if(key==='data')v=date(new Date(r.inicio));if(['inicio','fim'].includes(key))v=local(new Date(r[key])).slice(11,16)}const c=control(f,key,list,v);c.required=!['descricao','capacidade'].includes(key)&&!(k==='salas'&&key==='identificadorBLE');if(k==='salas'&&key==='andar')c.onchange=()=>atualizarBeacons(f,id,f.elements.identificadorBLE.value);if(key==='identificadorBLE')c.pattern='YANES-[A-Z0-9][A-Z0-9:_\\-]{0,57}';if(key==='bloco'||key==='turmaId')c.onchange=()=>{const dest=f.elements[key==='bloco'?'andar':'disciplinaId'];dest.replaceChildren();opt(dest,'','Selecione');if(key==='bloco'){const andares=andaresDoBloco(c.value);for(const n of andares)opt(dest,n,rotuloAndar(n));if(apenasTerreo(andares))dest.value='0';atualizarBeacons(f,id,f.elements.identificadorBLE?.value);}else for(const d of db.disciplinas.filter(d=>d.ativo&&d.cursoId===find('turmas',c.value).cursoId))opt(dest,d.id,d.nome)}}if(k==='salas')atualizarBeacons(f,id,db['inventario-beacons'].find(b=>b.ativo&&b.salaId===id)?.identificadorBLE);if(k==='inventario-beacons'&&id){f.elements.identificadorBLE.readOnly=true;const estado=make('p');estado.textContent=estadoBeacon(r);f.append(estado);}const b=make('button');b.textContent='Salvar';f.append(b)}
+function editor(){const f=el('editor'),k=type(),id=el('registro').value,r=find(k,id);f.replaceChildren();for(const key of fields[k].split(' ')){if(key==='andares'){editarAndares(f,r.andares);continue}let v=r[key]??(k==='inventario-beacons'&&r.salaId?find('salas',r.salaId)[key]:undefined),list=refs[key]?choices(refs[key]):null;if(key==='bloco')list=db.blocos.map(b=>[b.codigo,b.nome]);if(key==='andar'){const andares=andaresDoBloco(f.elements.bloco.value);list=andares.map(n=>[n,rotuloAndar(n)]);if(apenasTerreo(andares))v=0;}if(key==='disciplinaId')list=choices('disciplinas').filter(([id])=>find('disciplinas',id).cursoId===find('turmas',f.elements.turmaId.value).cursoId);if(k==='turnos'&&key==='nome')list=[...new Set(['Matutino','Vespertino','Noturno',...(v?[v]:[])])].map(n=>[n,n]);if(key==='identificadorBLE'&&k==='salas')list=[];if(k==='aulas'&&r.inicio){if(key==='data')v=date(new Date(r.inicio));if(['inicio','fim'].includes(key))v=local(new Date(r[key])).slice(11,16)}const c=control(f,key,list,v);c.required=!['descricao','capacidade'].includes(key)&&!(k==='salas'&&key==='identificadorBLE');if(k==='salas'&&key==='andar')c.onchange=()=>atualizarBeacons(f,id,f.elements.identificadorBLE.value);if(key==='identificadorBLE')c.pattern='YANES-[A-Z0-9][A-Z0-9:_\\-]{0,57}';if(key==='bloco'||key==='turmaId')c.onchange=()=>{const dest=f.elements[key==='bloco'?'andar':'disciplinaId'];dest.replaceChildren();opt(dest,'','Selecione');if(key==='bloco'){const andares=andaresDoBloco(c.value);for(const n of andares)opt(dest,n,rotuloAndar(n));if(apenasTerreo(andares))dest.value='0';atualizarBeacons(f,id,f.elements.identificadorBLE?.value);}else for(const d of db.disciplinas.filter(d=>d.ativo&&d.cursoId===find('turmas',c.value).cursoId))opt(dest,d.id,d.nome)}}if(k==='salas')atualizarBeacons(f,id,db['inventario-beacons'].find(b=>b.ativo&&b.salaId===id)?.identificadorBLE);if(k==='inventario-beacons'&&id){f.elements.identificadorBLE.readOnly=true;const estado=make('p');estado.textContent=estadoBeacon(r);f.append(estado);}const b=make('button');b.textContent='Salvar';f.append(b);if(id)f.append(botaoExcluir(k,r));}
 el('tipo').onchange=records;el('registro').onchange=editor;
 el('editor').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),k=type(),id=el('registro').value;try{if(k==='blocos'){const anteriores=find(k,id).andares||[];const total=d.temAndares==='sim'?Number(d.quantidadeAndares):0;d.andares=[...anteriores.filter(n=>n<0),...Array.from({length:total+1},(_,n)=>n)];delete d.temAndares;delete d.quantidadeAndares}for(const p of ['semestre','andar','capacidade'])if(p in d)d[p]=d[p]===''?null:Number(d[p]);if(k==='aulas'){for(const p of ['inicio','fim'])d[p]=new Date(d.data+'T'+d[p]).toISOString();if(d.inicio>=d.fim)throw Error('O fim deve ser posterior ao início.');el('semana').value=d.data;delete d.data}f.querySelector('button').disabled=true;await api(k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',d);await load();el('msg').textContent='Registro salvo.'}catch(err){report(err)}finally{f.querySelector('button').disabled=false}};
 function filters(){const box=el('filtros'),prev=Object.fromEntries([...box.querySelectorAll('select')].map(s=>[s.name,s.value]));box.replaceChildren();for(const k of ['cursoId','turmaId','turnoId','professorId','bloco','salaId'])control(box,k,k==='bloco'?db.blocos.map(b=>[b.codigo,b.nome]):choices(refs[k]),prev[k],true).onchange=render;render()}
 el('semana').value=date(new Date());el('semana').onchange=render;
-function render(){const grid=el('grade');grid.replaceChildren();if(!el('semana').value)return;const day=new Date(el('semana').value+'T12:00');day.setDate(day.getDate()-(day.getDay()+6)%7);for(let i=0;i<7;i++,day.setDate(day.getDate()+1)){const col=make('article'),h=make('strong');h.textContent=day.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});col.append(h);for(const a of db.aulas){const t=find('turmas',a.turmaId),s=find('salas',a.salaId),row={...a,cursoId:t.cursoId,turnoId:t.turnoId,bloco:s.bloco};if(a.status==='CANCELADA'||date(new Date(a.inicio))!==date(day)||[...el('filtros').querySelectorAll('select')].some(f=>f.value&&row[f.name]!==f.value))continue;const p=make('p');p.textContent=[local(new Date(a.inicio)).slice(11,16)+'–'+local(new Date(a.fim)).slice(11,16),find('disciplinas',a.disciplinaId).nome,t.nome,find('professores',a.professorId).nome,s.nome].join('\n');col.append(p)}grid.append(col)}}
+function render(){const grid=el('grade');grid.replaceChildren();if(!el('semana').value)return;const day=new Date(el('semana').value+'T12:00');day.setDate(day.getDate()-(day.getDay()+6)%7);for(let i=0;i<7;i++,day.setDate(day.getDate()+1)){const col=make('article'),h=make('strong');h.textContent=day.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});col.append(h);for(const a of db.aulas){const t=find('turmas',a.turmaId),s=find('salas',a.salaId),row={...a,cursoId:t.cursoId,turnoId:t.turnoId,bloco:s.bloco};if(a.status==='CANCELADA'||date(new Date(a.inicio))!==date(day)||[...el('filtros').querySelectorAll('select')].some(f=>f.value&&row[f.name]!==f.value))continue;const p=make('p');p.textContent=[local(new Date(a.inicio)).slice(11,16)+'–'+local(new Date(a.fim)).slice(11,16),find('disciplinas',a.disciplinaId).nome,t.nome,find('professores',a.professorId).nome,s.nome].join('\n');col.append(p,botaoExcluir('aulas',a,find('disciplinas',a.disciplinaId).nome+' · '+dataAula(a.inicio)))}grid.append(col)}}
 
 
 const categorias = {...names, andares:'Andares'};
@@ -234,6 +234,34 @@ function dadosConsulta(tipo, r) {
     campos.Situação=tipo==='inventario-beacons'?estadoBeacon(r):r.status||(r.ativo===false?'Inativo':'Ativo');
     return {bloco,campos};
 }
+function botaoExcluir(tipo, registro, titulo = title(registro)) {
+    const botao = make('button');
+    botao.type = 'button';
+    botao.className = 'excluir';
+    botao.textContent = 'Excluir';
+    botao.onclick = async () => {
+        const rota = tipo + '/' + encodeURIComponent(registro.id);
+        const paginaInicial = pagina;
+        botao.disabled = true;
+        try {
+            const impacto = await api(rota + '/impacto-exclusao');
+            if (impacto.bloqueios.length) {
+                report(Error('Não foi possível excluir ' + titulo + '. ' + [...impacto.bloqueios,...impacto.efeitos].join(' ')));
+                return;
+            }
+            if (!confirm(['Excluir definitivamente ' + titulo + '?', ...impacto.efeitos].join('\n\n'))) return;
+            const consulta = new URLSearchParams();
+            consulta.set('efeitosConfirmados', impacto.efeitos.join('\n'));
+            await api(rota + '?' + consulta, 'DELETE');
+            db = {};
+            await load();
+            if (paginaInicial === pagina) el('msg').textContent = 'Registro excluído.';
+        } catch (erro) { report(erro); }
+        finally { botao.disabled = false; }
+    };
+    return botao;
+}
+
 function consultarCadastros() {
     const tipo=el('categoria').value;
     const registros=tipo==='andares'?db.blocos.flatMap(b=>(b.andares||[]).map(andar=>({id:b.id,bloco:b.codigo,andar,nome:rotuloAndar(andar)}))):db[tipo]||[];
@@ -274,14 +302,7 @@ function consultarCadastros() {
             detalhe.append(link);
         }
         if(tipo!=='andares'){
-            const excluir=make('button');excluir.type='button';excluir.textContent='Excluir';
-            excluir.onclick=async()=>{
-                if(!confirm('Excluir definitivamente '+titulo+'?'))return;
-                excluir.disabled=true;
-                try{await api(tipo+'/'+encodeURIComponent(r.id),'DELETE');await load();el('msg').textContent='Registro excluído.';}
-                catch(erro){report(erro);excluir.disabled=false;}
-            };
-            detalhe.append(excluir);
+            detalhe.append(botaoExcluir(tipo,r,titulo));
         }
         lista.append(detalhe);
     }
@@ -293,6 +314,7 @@ if(el('consulta')){
     for(const id of ['categoria','local-consulta','situacao-consulta'])el(id).onchange=consultarCadastros;
 }
 restaurar();
+
 
 
 
