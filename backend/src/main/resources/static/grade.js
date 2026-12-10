@@ -14,22 +14,59 @@ const paginas = {
     academico: {titulo: 'Acadêmico', tipos: ['cursos', 'turnos', 'turmas', 'disciplinas', 'professores']},
     grade: {titulo: 'Grade horária', tipos: ['aulas'], dados: Object.keys(names)}
 };
-const rota = new URLSearchParams(location.search).get('pagina');
-const pagina = Object.hasOwn(paginas, rota) ? rota : 'campus';
-const secao = paginas[pagina];
-document.title = secao.titulo + ' · Yanes';
-el('titulo').textContent = secao.titulo;
-document.querySelector('nav a[href="?pagina=' + pagina + '"]').setAttribute('aria-current', 'page');
-el('subtitulo').textContent = pagina === 'grade' ? 'Montar aula' : 'Cadastros';
-el('calendario').hidden = pagina !== 'grade';
-el('tipo').hidden = secao.tipos.length === 1;
-for (const k of secao.tipos) opt(el('tipo'), k, names[k]);
-async function load() {
-    const keys = secao.dados || secao.tipos;
-    db = Object.fromEntries(await Promise.all(keys.map(async k => [k, await api(k)])));
+let pagina, secao;
+let versaoNavegacao = 0;
+const links = document.querySelectorAll('nav a');
+function selecionarPagina() {
+    const rota = new URLSearchParams(location.search).get('pagina');
+    pagina = Object.hasOwn(paginas, rota) ? rota : 'campus';
+    secao = paginas[pagina];
+    document.title = secao.titulo + ' · Yanes';
+    el('titulo').textContent = secao.titulo;
+    for (const link of links) {
+        if (link.search === '?pagina=' + pagina) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    }
+    el('subtitulo').textContent = pagina === 'grade' ? 'Montar aula' : 'Cadastros';
+    el('tipo').hidden = secao.tipos.length === 1;
+    el('tipo').replaceChildren();
+    for (const k of secao.tipos) opt(el('tipo'), k, names[k]);
+}
+selecionarPagina();
+
+async function load(atualizar = true) {
+    const versao = versaoNavegacao;
+    const keys = (secao.dados || secao.tipos).filter(k => atualizar || !Object.hasOwn(db, k));
+    const dados = await Promise.all(keys.map(async k => [k, await api(k)]));
+    if (versao !== versaoNavegacao) return;
+    Object.assign(db, Object.fromEntries(dados));
     records();
     if (pagina === 'grade') filters();
 }
+
+async function navegar() {
+    const versao = ++versaoNavegacao;
+    selecionarPagina();
+    el('cadastros').hidden = true;
+    el('calendario').hidden = true;
+    el('msg').textContent = 'Carregando…';
+    try {
+        await load(false);
+        if (versao !== versaoNavegacao) return;
+        el('cadastros').hidden = false;
+        el('calendario').hidden = pagina !== 'grade';
+        el('msg').textContent = '';
+    } catch (erro) {
+        if (versao === versaoNavegacao) report(erro);
+    }
+}
+for (const link of links) link.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.search !== location.search) history.pushState(null, '', link.href);
+    navegar();
+});
+window.addEventListener('popstate', () => { if (auth?.currentUser) navegar(); });
 async function firebase() {
     const sdk = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     if (!auth) {
@@ -46,6 +83,8 @@ function mostrarPainel() {
     el('login').reset();
     el('login').hidden = true;
     el('painel').hidden = false;
+    el('cadastros').hidden = false;
+    el('calendario').hidden = pagina !== 'grade';
     el('msg').textContent = '';
 }
 el('recuperar').onclick = async event => {
@@ -92,7 +131,7 @@ async function restaurar() {
         await auth.authStateReady();
         if (auth.currentUser) { await load(); mostrarPainel(); }
     } catch (err) { report(err); }
-    finally { el('login').querySelector('button').disabled = false; }
+    finally { el('login').querySelector('button').disabled = false; if (el('painel').hidden) el('login').hidden = false; }
 }
 function title(r){return r.nome||[new Date(r.inicio).toLocaleString('pt-BR'),find('turmas',r.turmaId).nome].join(' · ')}
 function records(){const s=el('registro');s.replaceChildren();opt(s,'','Novo registro');for(const r of db[type()].filter(r=>r.status!=='CANCELADA'))opt(s,r.id,title(r));editor()}
@@ -106,5 +145,6 @@ el('semana').value=date(new Date());el('semana').onchange=render;
 function render(){const grid=el('grade');grid.replaceChildren();if(!el('semana').value)return;const day=new Date(el('semana').value+'T12:00');day.setDate(day.getDate()-(day.getDay()+6)%7);for(let i=0;i<7;i++,day.setDate(day.getDate()+1)){const col=make('article'),h=make('strong');h.textContent=day.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});col.append(h);for(const a of db.aulas){const t=find('turmas',a.turmaId),s=find('salas',a.salaId),row={...a,cursoId:t.cursoId,turnoId:t.turnoId,bloco:s.bloco};if(a.status==='CANCELADA'||date(new Date(a.inicio))!==date(day)||[...el('filtros').querySelectorAll('select')].some(f=>f.value&&row[f.name]!==f.value))continue;const p=make('p');p.textContent=[local(new Date(a.inicio)).slice(11,16)+'–'+local(new Date(a.fim)).slice(11,16),find('disciplinas',a.disciplinaId).nome,t.nome,find('professores',a.professorId).nome,s.nome].join('\n');col.append(p)}grid.append(col)}}
 
 restaurar();
+
 
 
