@@ -70,6 +70,9 @@ public class DispositivoRepository {
             dados.put("ativo", true);
             dados.put("descricao", descricao);
             dados.put("criadoEm", criadoEm);
+            dados.put("bloco", sala.getString("bloco"));
+            dados.put("andar", sala.getLong("andar"));
+            transacao.update(sala.getReference(), "beaconId", documento.getId());
             transacao.create(documento, dados);
             Banco.auditar(firestore, transacao, documento, null, dados, "CADASTRO", autor);
             return StatusCadastro.CADASTRADO;
@@ -105,8 +108,8 @@ public class DispositivoRepository {
             Dispositivo dispositivo = paraDispositivo(atual);
             var sala = tx.get(salas.document(salaId)).get();
             Banco.existente(sala, "Sala");
+            if (!salaId.equals(dispositivo.salaId())) throw Banco.conflito("Gerencie a associação no cadastro da sala.");
             if (dispositivo.ativo()) {
-                if (!salaId.equals(dispositivo.salaId())) throw Banco.conflito("Substitua primeiro o beacon da sala de origem.");
                 validarVinculo(tx, sala, id);
             }
             Map<String, Object> depois = new HashMap<>(atual.getData());
@@ -129,10 +132,11 @@ public class DispositivoRepository {
             if (dispositivo.ativo() == ativo) {
                 return dispositivo;
             }
-            if (!ativo && Boolean.TRUE.equals(tx.get(salas.document(dispositivo.salaId())).get().getBoolean("ativo"))) throw Banco.conflito("Substitua o beacon no cadastro da sala.");
-            if (ativo) {
+            if (!ativo && dispositivo.salaId() != null) throw Banco.conflito("Remova a associação no cadastro da sala.");
+            if (ativo && dispositivo.salaId() != null) {
                 validarVinculo(tx, tx.get(salas.document(Banco.idValido(dispositivo.salaId()))).get(), id);
             }
+            if (ativo && dispositivo.salaId() != null) tx.update(salas.document(dispositivo.salaId()), "beaconId", id);
             Map<String, Object> depois = new HashMap<>(atual.getData());
             depois.put("ativo", ativo);
             tx.update(documento, "ativo", ativo);
@@ -152,7 +156,7 @@ public class DispositivoRepository {
 
     private boolean salaOcupada(Transaction tx, String salaId, String id)
             throws InterruptedException, ExecutionException {
-        Query ativos = dispositivos.whereEqualTo("salaId", salaId).whereEqualTo("ativo", true).limit(2);
+        Query ativos = dispositivos.whereEqualTo("salaId", salaId).limit(2);
         return tx.get(ativos).get().getDocuments().stream().anyMatch(d -> !id.equals(d.getId()));
     }
 

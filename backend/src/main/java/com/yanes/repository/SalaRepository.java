@@ -97,7 +97,7 @@ public class SalaRepository {
         String autor = Autor.atual();
         Banco.transacao(firestore, tx -> {
             verificarCodigo(tx, sala.getCodigo(), documento.getId());
-            vincular(tx, documento, sala, beacon, autor);
+            dados.put("beaconId", vincular(tx, documento, sala, beacon, autor));
             tx.create(documento, dados);
             Banco.auditar(firestore, tx, documento, null, dados, "CADASTRO", autor);
             return null;
@@ -117,9 +117,9 @@ public class SalaRepository {
             var atual = Banco.existente(tx.get(documento).get(), "Sala");
             verificarCodigo(tx, sala.getCodigo(), documento.getId());
             var campos = montarDados(sala);
+            campos.put("beaconId", vincular(tx, documento, sala, beacon, autor));
             var depois = new HashMap<>(atual.getData());
             depois.putAll(campos);
-            vincular(tx, documento, sala, beacon, autor);
             tx.update(documento, campos);
             Banco.auditar(firestore, tx, documento, atual.getData(), depois, "EDICAO", autor);
             Sala resultado = atual.toObject(Sala.class);
@@ -134,31 +134,52 @@ public class SalaRepository {
         });
     }
 
-    private void vincular(com.google.cloud.firestore.Transaction tx, DocumentReference salaRef, Sala sala, String beacon, String autor) throws InterruptedException, ExecutionException {
+    private String vincular(com.google.cloud.firestore.Transaction tx, DocumentReference salaRef,
+            Sala sala, String beacon, String autor) throws InterruptedException, ExecutionException {
+        if (sala.getBloco() == null || sala.getAndar() == null) throw Banco.invalido("Selecione bloco e andar.");
         var blocos = tx.get(firestore.collection("blocos").whereEqualTo("codigo", sala.getBloco())).get();
-        if (blocos.isEmpty() || sala.getAndar() == null || !((List<?>) blocos.getDocuments().get(0).get("andares")).contains(sala.getAndar().longValue()))
+        if (blocos.isEmpty() || !(blocos.getDocuments().get(0).get("andares") instanceof List<?> andares)
+                || !andares.contains(sala.getAndar().longValue())) {
             throw Banco.invalido("Selecione um bloco e um andar cadastrados.");
+        }
         var dispositivos = firestore.collection("dispositivos");
-        var atuais = tx.get(dispositivos.whereEqualTo("salaId", salaRef.getId()).whereEqualTo("ativo", true)).get();
-        if (beacon == null && !atuais.isEmpty()) return;
-        if (beacon == null || !beacon.matches("YANES-[A-Z0-9][A-Z0-9:_-]{0,57}")) throw Banco.invalido("Informe o nome BLE anunciado, por exemplo YANES-0001.");
-        var iguais = tx.get(dispositivos.whereEqualTo("identificadorBLE", beacon)).get();
-        var ref = iguais.isEmpty() ? dispositivos.document() : iguais.getDocuments().get(0).getReference();
-        if (!iguais.isEmpty() && Boolean.TRUE.equals(iguais.getDocuments().get(0).getBoolean("ativo"))) {
-            if (salaRef.getId().equals(iguais.getDocuments().get(0).getString("salaId"))) return;
-            throw Banco.conflito("Beacon ativo em outra sala.");
+        var atuais = tx.get(dispositivos.whereEqualTo("salaId", salaRef.getId())).get();
+        DocumentSnapshot escolhido = null;
+        if (beacon != null && !beacon.isBlank()) {
+            var encontrados = tx.get(dispositivos.whereEqualTo("identificadorBLE", beacon)).get();
+            if (encontrados.isEmpty()) throw Banco.invalido("Cadastre o beacon antes de associá-lo.");
+            if (encontrados.size() != 1) throw Banco.conflito("Há identificadores BLE duplicados.");
+            escolhido = encontrados.getDocuments().get(0);
+            Banco.exigirAtivo(escolhido, "Beacon");
+            String destino = escolhido.getString("salaId");
+            if (destino != null && !destino.equals(salaRef.getId())) {
+                throw Banco.conflito("Este beacon já está associado a outra sala.");
+            }
+            String bloco = escolhido.getString("bloco");
+            Long andar = escolhido.getLong("andar");
+            if (!(bloco == null && salaRef.getId().equals(destino))
+                    && (!sala.getBloco().equals(bloco) || !Long.valueOf(sala.getAndar()).equals(andar))) {
+                throw Banco.invalido("O beacon deve estar no mesmo bloco e andar da sala.");
+            }
         }
+        var localAnterior = atuais.isEmpty() ? null : tx.get(salaRef).get();
         for (var antigo : atuais) {
-            tx.update(antigo.getReference(), "ativo", false);
+            if (escolhido != null && antigo.getId().equals(escolhido.getId())) continue;
+            var dados = new HashMap<>(antigo.getData());
+            dados.put("salaId", null);
+            dados.putIfAbsent("bloco", localAnterior.getString("bloco"));
+            dados.putIfAbsent("andar", localAnterior.getLong("andar"));
+            tx.set(antigo.getReference(), dados);
+            Banco.auditar(firestore, tx, antigo.getReference(), antigo.getData(), dados, "DESASSOCIACAO", autor);
         }
-        var dados = iguais.isEmpty() ? new HashMap<String,Object>() : new HashMap<>(iguais.getDocuments().get(0).getData());
-        dados.put("identificadorBLE", beacon);
+        if (escolhido == null) return null;
+        var dados = new HashMap<>(escolhido.getData());
         dados.put("salaId", salaRef.getId());
-        dados.put("ativo", true);
-        dados.putIfAbsent("modelo", "BLE");
-        dados.putIfAbsent("criadoEm", com.google.cloud.Timestamp.now());
-        tx.set(ref, dados);
-        Banco.auditar(firestore, tx, ref, iguais.isEmpty() ? null : iguais.getDocuments().get(0).getData(), dados, "ASSOCIACAO", autor);
+        dados.put("bloco", sala.getBloco());
+        dados.put("andar", sala.getAndar());
+        tx.set(escolhido.getReference(), dados);
+        Banco.auditar(firestore, tx, escolhido.getReference(), escolhido.getData(), dados, "ASSOCIACAO", autor);
+        return escolhido.getId();
     }
 
     public Sala alterarStatus(String id, Boolean ativo)
@@ -173,7 +194,6 @@ public class SalaRepository {
             if (ativo.equals(sala.getAtivo())) {
                 return sala;
             }
-            if (ativo && tx.get(firestore.collection("dispositivos").whereEqualTo("salaId", id).whereEqualTo("ativo", true)).get().isEmpty()) throw Banco.conflito("Associe um beacon antes de ativar a sala.");
             if (!ativo) {
                 AgendaConsultas.bloquearDesativacao(firestore, tx, "salaId", id);
             }

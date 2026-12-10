@@ -1,18 +1,18 @@
 'use strict';
 const el=id=>document.getElementById(id), make=t=>document.createElement(t);
-const names={blocos:'Blocos',salas:'Salas',cursos:'Cursos',turnos:'Turnos',turmas:'Turmas',disciplinas:'Matérias',professores:'Professores',aulas:'Aulas'};
-const fields={blocos:'codigo nome andares',salas:'codigo nome bloco andar capacidade descricao identificadorBLE',cursos:'codigo nome',turnos:'nome horarioInicio horarioFim',turmas:'codigo nome cursoId turnoId semestre',disciplinas:'codigo nome cursoId',professores:'matricula nome',aulas:'turmaId data inicio fim disciplinaId professorId salaId'};
+const names={'inventario-beacons':'Beacons',blocos:'Blocos',salas:'Salas',cursos:'Cursos',turnos:'Turnos',turmas:'Turmas',disciplinas:'Matérias',professores:'Professores',aulas:'Aulas'};
+const fields={'inventario-beacons':'identificadorBLE bloco andar',blocos:'codigo nome andares',salas:'codigo nome bloco andar capacidade descricao identificadorBLE',cursos:'codigo nome',turnos:'nome horarioInicio horarioFim',turmas:'codigo nome cursoId turnoId semestre',disciplinas:'codigo nome cursoId',professores:'matricula nome',aulas:'turmaId data inicio fim disciplinaId professorId salaId'};
 const refs={cursoId:'cursos',turnoId:'turnos',turmaId:'turmas',disciplinaId:'disciplinas',professorId:'professores',salaId:'salas'};
-const labels={codigo:'Código',nome:'Nome',temAndares:'Tem andares acima do térreo?',quantidadeAndares:'Quantos?',bloco:'Bloco',andar:'Andar',capacidade:'Capacidade',descricao:'Descrição',identificadorBLE:'Beacon ativo (altere para substituir)',cursoId:'Curso',turnoId:'Turno',semestre:'Semestre',matricula:'Matrícula',turmaId:'Turma',data:'Dia da aula',inicio:'Início',fim:'Fim',disciplinaId:'Matéria',professorId:'Professor',salaId:'Sala',horarioInicio:'Início do turno',horarioFim:'Fim do turno'};
+const labels={codigo:'Código',nome:'Nome',temAndares:'Tem andares acima do térreo?',quantidadeAndares:'Quantos?',bloco:'Bloco',andar:'Andar',capacidade:'Capacidade',descricao:'Descrição',identificadorBLE:'Identificador BLE',cursoId:'Curso',turnoId:'Turno',semestre:'Semestre',matricula:'Matrícula',turmaId:'Turma',data:'Dia da aula',inicio:'Início',fim:'Fim',disciplinaId:'Matéria',professorId:'Professor',salaId:'Sala',horarioInicio:'Início do turno',horarioFim:'Fim do turno'};
 let db={}, auth;
 const type=()=>el('tipo').value, opt=(s,v,t)=>s.add(new Option(t,v)), find=(c,id)=>db[c]?.find(r=>r.id===id)||{};
 const local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString(), date=d=>local(d).slice(0,10);
 async function api(route,method='GET',body){const r=await fetch('/api/'+route,{method,headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});const x=await r.json();if(!r.ok)throw Error(x.detail||x.message||'Falha ao salvar ou carregar');return x}
 function report(e){el('msg').textContent=e.message}
 const paginas = {
-    campus: {titulo: 'Campus', tipos: ['blocos', 'salas'], dados: ['blocos', 'salas', 'dispositivos']},
+    campus: {titulo: 'Campus', tipos: ['blocos', 'salas', 'inventario-beacons'], dados: ['blocos', 'salas', 'inventario-beacons']},
     academico: {titulo: 'Acadêmico', tipos: ['cursos', 'turnos', 'turmas', 'disciplinas', 'professores']},
-    grade: {titulo: 'Grade horária', tipos: ['aulas'], dados: Object.keys(names)}
+    grade: {titulo: 'Grade horária', tipos: ['aulas'], dados: Object.keys(names).filter(k => k !== 'inventario-beacons')}
 };
 let pagina, secao;
 let versaoNavegacao = 0;
@@ -133,7 +133,27 @@ async function restaurar() {
     } catch (err) { report(err); }
     finally { el('login').querySelector('button').disabled = false; if (el('painel').hidden) el('login').hidden = false; }
 }
-function title(r){return r.nome||[new Date(r.inicio).toLocaleString('pt-BR'),find('turmas',r.turmaId).nome].join(' · ')}
+function estadoBeacon(b) {
+    if (b.salaId) return 'Associado a ' + (find('salas', b.salaId).nome || b.salaId);
+    return b.ativo ? 'Livre' : 'Inativo';
+}
+function atualizarBeacons(form, salaId, selecionado) {
+    const campo = form.elements.identificadorBLE;
+    if (type() !== 'salas' || !campo) return;
+    campo.replaceChildren();
+    opt(campo, '', 'Sem beacon');
+    const bloco = form.elements.bloco.value, andar = form.elements.andar.value;
+    for (const b of db['inventario-beacons']) {
+        const sala = find('salas', b.salaId);
+        if (!b.ativo || (b.salaId && b.salaId !== salaId) || andar === ''
+                || (b.bloco ?? sala.bloco) !== bloco || String(b.andar ?? sala.andar) !== andar) continue;
+        opt(campo, b.identificadorBLE, b.identificadorBLE + ' · ' + estadoBeacon(b));
+    }
+    campo.value = selecionado || '';
+    if (campo.selectedIndex < 0) campo.value = '';
+    campo.parentElement.firstChild.textContent = 'Beacon';
+}
+function title(r){if(r.identificadorBLE)return r.identificadorBLE+' · '+estadoBeacon(r);return r.nome||[new Date(r.inicio).toLocaleString('pt-BR'),find('turmas',r.turmaId).nome].join(' · ')}
 function records(){const s=el('registro');s.replaceChildren();opt(s,'','Novo registro');for(const r of db[type()].filter(r=>r.status!=='CANCELADA'))opt(s,r.id,title(r));editor()}
 function control(parent,key,choices,value,all=false){const l=make('label');l.textContent=labels[key]||key;const c=make(choices?'select':'input');c.name=key;if(choices){opt(c,'',all?'Todos':'Selecione');for(const [v,t] of choices)opt(c,v,t)}else if(['inicio','fim','horarioInicio','horarioFim'].includes(key))c.type='time';else if(key==='data')c.type='date';else if(['semestre','capacidade'].includes(key))c.type='number';c.value=value??'';l.append(c);parent.append(l);return c}
 const choices=k=>db[k].filter(r=>r.ativo!==false).map(r=>[r.id,r.nome]);
@@ -157,7 +177,7 @@ function editarAndares(form, andares = []) {
     tem.onchange = atualizar;
     atualizar();
 }
-function editor(){const f=el('editor'),k=type(),id=el('registro').value,r=find(k,id);f.replaceChildren();for(const key of fields[k].split(' ')){if(key==='andares'){editarAndares(f,r.andares);continue}let v=r[key],list=refs[key]?choices(refs[key]):null;if(key==='bloco')list=db.blocos.map(b=>[b.codigo,b.nome]);if(key==='andar'){const andares=andaresDoBloco(f.elements.bloco.value);list=andares.map(n=>[n,rotuloAndar(n)]);if(apenasTerreo(andares))v=0;}if(key==='disciplinaId')list=choices('disciplinas').filter(([id])=>find('disciplinas',id).cursoId===find('turmas',f.elements.turmaId.value).cursoId);if(k==='turnos'&&key==='nome')list=[...new Set(['Matutino','Vespertino','Noturno',...(v?[v]:[])])].map(n=>[n,n]);if(key==='identificadorBLE')v=db.dispositivos.find(b=>b.ativo&&b.salaId===id)?.identificadorBLE;if(k==='aulas'&&r.inicio){if(key==='data')v=date(new Date(r.inicio));if(['inicio','fim'].includes(key))v=local(new Date(r[key])).slice(11,16)}const c=control(f,key,list,v);c.required=!['descricao','capacidade'].includes(key);if(key==='identificadorBLE')c.pattern='YANES-[A-Z0-9][A-Z0-9:_\\-]{0,57}';if(key==='bloco'||key==='turmaId')c.onchange=()=>{const dest=f.elements[key==='bloco'?'andar':'disciplinaId'];dest.replaceChildren();opt(dest,'','Selecione');if(key==='bloco'){const andares=andaresDoBloco(c.value);for(const n of andares)opt(dest,n,rotuloAndar(n));if(apenasTerreo(andares))dest.value='0';}else for(const d of db.disciplinas.filter(d=>d.ativo&&d.cursoId===find('turmas',c.value).cursoId))opt(dest,d.id,d.nome)}}const b=make('button');b.textContent='Salvar';f.append(b)}
+function editor(){const f=el('editor'),k=type(),id=el('registro').value,r=find(k,id);f.replaceChildren();for(const key of fields[k].split(' ')){if(key==='andares'){editarAndares(f,r.andares);continue}let v=r[key],list=refs[key]?choices(refs[key]):null;if(key==='bloco')list=db.blocos.map(b=>[b.codigo,b.nome]);if(key==='andar'){const andares=andaresDoBloco(f.elements.bloco.value);list=andares.map(n=>[n,rotuloAndar(n)]);if(apenasTerreo(andares))v=0;}if(key==='disciplinaId')list=choices('disciplinas').filter(([id])=>find('disciplinas',id).cursoId===find('turmas',f.elements.turmaId.value).cursoId);if(k==='turnos'&&key==='nome')list=[...new Set(['Matutino','Vespertino','Noturno',...(v?[v]:[])])].map(n=>[n,n]);if(key==='identificadorBLE'&&k==='salas')list=[];if(k==='aulas'&&r.inicio){if(key==='data')v=date(new Date(r.inicio));if(['inicio','fim'].includes(key))v=local(new Date(r[key])).slice(11,16)}const c=control(f,key,list,v);c.required=!['descricao','capacidade'].includes(key)&&!(k==='salas'&&key==='identificadorBLE');if(k==='salas'&&key==='andar')c.onchange=()=>atualizarBeacons(f,id,f.elements.identificadorBLE.value);if(key==='identificadorBLE')c.pattern='YANES-[A-Z0-9][A-Z0-9:_\\-]{0,57}';if(key==='bloco'||key==='turmaId')c.onchange=()=>{const dest=f.elements[key==='bloco'?'andar':'disciplinaId'];dest.replaceChildren();opt(dest,'','Selecione');if(key==='bloco'){const andares=andaresDoBloco(c.value);for(const n of andares)opt(dest,n,rotuloAndar(n));if(apenasTerreo(andares))dest.value='0';atualizarBeacons(f,id,f.elements.identificadorBLE?.value);}else for(const d of db.disciplinas.filter(d=>d.ativo&&d.cursoId===find('turmas',c.value).cursoId))opt(dest,d.id,d.nome)}}if(k==='salas')atualizarBeacons(f,id,db['inventario-beacons'].find(b=>b.ativo&&b.salaId===id)?.identificadorBLE);if(k==='inventario-beacons'&&id){for(const c of f.elements)c.disabled=true;const estado=make('p');estado.textContent=estadoBeacon(r);f.append(estado);return}const b=make('button');b.textContent='Salvar';f.append(b)}
 el('tipo').onchange=records;el('registro').onchange=editor;
 el('editor').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),k=type(),id=el('registro').value;try{if(k==='blocos'){const anteriores=find(k,id).andares||[];const total=d.temAndares==='sim'?Number(d.quantidadeAndares):0;d.andares=[...anteriores.filter(n=>n<0),...Array.from({length:total+1},(_,n)=>n)];delete d.temAndares;delete d.quantidadeAndares}for(const p of ['semestre','andar','capacidade'])if(p in d)d[p]=d[p]===''?null:Number(d[p]);if(k==='aulas'){for(const p of ['inicio','fim'])d[p]=new Date(d.data+'T'+d[p]).toISOString();if(d.inicio>=d.fim)throw Error('O fim deve ser posterior ao início.');el('semana').value=d.data;delete d.data}f.querySelector('button').disabled=true;await api(k+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',d);await load();el('msg').textContent='Registro salvo.'}catch(err){report(err)}finally{f.querySelector('button').disabled=false}};
 function filters(){const box=el('filtros'),prev=Object.fromEntries([...box.querySelectorAll('select')].map(s=>[s.name,s.value]));box.replaceChildren();for(const k of ['cursoId','turmaId','turnoId','professorId','bloco','salaId'])control(box,k,k==='bloco'?db.blocos.map(b=>[b.codigo,b.nome]):choices(refs[k]),prev[k],true).onchange=render;render()}

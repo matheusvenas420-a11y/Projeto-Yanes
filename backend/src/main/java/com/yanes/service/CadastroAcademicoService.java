@@ -55,6 +55,9 @@ public class CadastroAcademicoService {
                 var salas = tx.get(banco.consulta("salas").whereEqualTo("bloco", depois.get("codigo"))).get();
                 for (var sala : salas) if (sala.getLong("andar") != null && !dto.andares().contains(sala.getLong("andar").intValue()))
                     throw Banco.conflito("Um andar removido ainda possui salas.");
+                var beacons = tx.get(banco.consulta("dispositivos").whereEqualTo("bloco", depois.get("codigo"))).get();
+                for (var beacon : beacons) if (beacon.getLong("andar") != null && !dto.andares().contains(beacon.getLong("andar").intValue()))
+                    throw Banco.conflito("Um andar removido ainda possui beacons.");
             }
             if (colecao.equals("disciplinas")) Banco.exigirAtivo(tx.get(banco.documento("cursos", dto.cursoId())).get(), "Curso");
             if (colecao.equals("turmas")) {
