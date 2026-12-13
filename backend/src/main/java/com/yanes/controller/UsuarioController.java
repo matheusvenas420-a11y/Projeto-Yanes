@@ -2,6 +2,11 @@ package com.yanes.controller;
 
 import com.yanes.config.Autor;
 import com.yanes.service.UsuarioService;
+import com.google.firebase.auth.AuthErrorCode;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
+import com.google.firebase.auth.UserRecord;
+import com.yanes.repository.Banco;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -44,6 +49,21 @@ public class UsuarioController {
     public Map<String, Object> gravar(@PathVariable String uid, @Valid @RequestBody UsuarioRequest dto)
             throws InterruptedException, ExecutionException {
         return usuarios.gravar(uid, dto.nome(), dto.email(), dto.perfil().name(), dto.ativo(), dto.professorId());
+    }
+
+    @PostMapping
+    public Map<String, Object> criar(@Valid @RequestBody UsuarioRequest dto)
+            throws InterruptedException, ExecutionException, FirebaseAuthException {
+        if (dto.email() == null || dto.email().isBlank()) throw Banco.invalido("Informe o e-mail da conta.");
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        UserRecord conta;
+        try {
+            conta = auth.getUserByEmail(dto.email());
+        } catch (FirebaseAuthException erro) {
+            if (erro.getAuthErrorCode() != AuthErrorCode.USER_NOT_FOUND) throw erro;
+            conta = auth.createUser(new UserRecord.CreateRequest().setEmail(dto.email()).setDisplayName(dto.nome()));
+        }
+        return usuarios.criarPerfil(conta.getUid(), dto.nome(), dto.email(), dto.perfil().name(), dto.ativo(), dto.professorId());
     }
 
     public enum Perfil { ADMIN, CONSULTA, PROFESSOR }

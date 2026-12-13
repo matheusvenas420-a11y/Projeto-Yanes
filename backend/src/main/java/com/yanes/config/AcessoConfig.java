@@ -49,7 +49,7 @@ public class AcessoConfig {
                 try {
                     var identidade = tokens.verificar(autorizacao.substring(7));
                     var usuario = usuarios.autorizar(identidade, adminInicial);
-                    if (usuario.isEmpty() || (admin && !usuario.get().equals("ADMIN"))
+                    if (usuario.isEmpty() || (admin && !UsuarioService.podeAdministrar(usuario.get()))
                             || (portal && !usuario.get().equals("PROFESSOR"))) {
                         erro(response, 403, "A conta não tem permissão para esta operação.");
                         return false;

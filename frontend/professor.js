@@ -64,7 +64,10 @@ function abrirAba(lista) {
     el('aba-lista').setAttribute('aria-pressed',String(lista));
 }
 el('aba-form').onclick=()=>abrirAba(false);
-el('aba-lista').onclick=()=>abrirAba(true);
+el('aba-lista').onclick=el('ver-aulas').onclick=()=>abrirAba(true);
+el('nova-aula').onclick=()=>{limpar();abrirAba(false);};
+el('mostrar-senha').onclick=()=>{const senha=el('senha'), visivel=senha.type==='password';senha.type=visivel?'text':'password';el('mostrar-senha').textContent=visivel?'Ocultar':'Mostrar';el('mostrar-senha').setAttribute('aria-pressed',String(visivel));};
+el('data-hoje').textContent=new Intl.DateTimeFormat('pt-BR',{dateStyle:'full',timeZone:zona}).format(new Date());
 function limpar() {
     form.reset();editando=null;
     campos.data.value=partes(Date.now())[0];
@@ -104,7 +107,14 @@ function cartao(aula, controles) {
         const label=document.createElement('label'), check=document.createElement('input');
         check.type='checkbox';check.checked=selecionadas.has(aula.id);
         check.onchange=()=>{if(check.checked)selecionadas.add(aula.id);else selecionadas.delete(aula.id);atualizarLote();};
-        check.setAttribute('aria-label','Selecionar '+titulo(aula));label.append(check,' Selecionar');acoes.append(label);
+        check.setAttribute('aria-label','Selecionar '+titulo(aula));label.append(check);label.className='selecao-aula';card.prepend(label);
+        const horario=document.createElement('div'), hora=document.createElement('small');
+        horario.textContent=data.split('-').reverse().join('/');hora.textContent=inicio+'–'+partes(aula.fim)[1];horario.append(hora);
+        const materia=document.createElement('div'), turma=document.createElement('div'), local=document.createElement('div');
+        materia.textContent=nome('disciplinas',aula.disciplinaId);turma.textContent=nome('turmas',aula.turmaId);local.textContent=sala?.nome||'—';
+        if(aula.observacao){const nota=document.createElement('small');nota.textContent=aula.observacao;materia.append(nota);}
+        if(aula.status==='CANCELADA'){const status=document.createElement('small');status.textContent='Cancelada';horario.append(status);}
+        corpo.replaceWith(horario,materia,turma,local);
         for(const [rotulo,acao] of [['Editar',()=>editar(aula)],['Excluir',()=>excluir([aula])]]){
             if(rotulo==='Editar'&&aula.status==='CANCELADA')continue;
             const b=document.createElement('button');b.type='button';b.textContent=rotulo;b.onclick=acao;
@@ -120,6 +130,10 @@ function filtrar(aula) {
     if (periodo!=='todas'&&(periodo==='proximas')!==proxima) return false;
     for (const [f,v] of [['curso',turma?.cursoId],['turma',aula.turmaId],['turno',turma?.turnoId],['materia',aula.disciplinaId],['data',partes(aula.inicio)[0]]]) {
         if (el('filtro-'+f).value&&el('filtro-'+f).value!==v)return false;
+    }
+    const sala=achar('salas',aula.salaId);
+    for(const [f,v] of [['bloco',sala?.bloco],['andar',sala?.andar],['sala',aula.salaId]]){
+        if(el('filtro-'+f).value&&el('filtro-'+f).value!==String(v))return false;
     }
     return normalizar(titulo(aula)+' '+nome('salas',aula.salaId)).includes(normalizar(el('busca').value.trim()));
 }
@@ -146,7 +160,7 @@ for (const aba of document.querySelectorAll('[data-periodo]')) {
         render();
     };
 }
-for(const id of ['filtro-curso','filtro-turma','filtro-turno','filtro-materia','filtro-data','busca']){
+for(const id of ['filtro-curso','filtro-turma','filtro-turno','filtro-materia','filtro-data','filtro-bloco','filtro-andar','filtro-sala','busca']){
     el(id).oninput=()=>{selecionadas.clear();if(catalogos)render();};
 }
 async function excluir(itens) {
@@ -183,6 +197,9 @@ async function abrirPortal(){
     for(const [id,tipo] of [['curso','cursos'],['turma','turmas'],['turno','turnos'],['materia','disciplinas']]){
         preencher(el('filtro-'+id),opcoes(catalogos[tipo]),'Todos');
     }
+    preencher(el('filtro-bloco'),catalogos.blocos.map(b=>[b.codigo,b.nome]),'Todos os blocos');
+    preencher(el('filtro-andar'),[...new Set(catalogos.blocos.flatMap(b=>b.andares||[]))].sort((a,b)=>a-b).map(n=>[n,andarLabel(n)]),'Todos os andares');
+    preencher(el('filtro-sala'),opcoes(catalogos.salas),'Todas as salas');
     el('acesso').hidden=true;el('painel').hidden=false;
     document.body.classList.add('autenticado');
     limpar();render();aviso('');

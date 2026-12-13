@@ -52,16 +52,27 @@ public class UsuarioService {
 
     public Map<String, Object> gravar(String uid, String nome, String email, String perfil, boolean ativo, String professorId)
             throws InterruptedException, ExecutionException {
+        return gravar(uid, nome, email, perfil, ativo, professorId, false);
+    }
+
+    public Map<String, Object> criarPerfil(String uid, String nome, String email, String perfil, boolean ativo, String professorId)
+            throws InterruptedException, ExecutionException {
+        return gravar(uid, nome, email, perfil, ativo, professorId, true);
+    }
+
+    private Map<String, Object> gravar(String uid, String nome, String email, String perfil, boolean ativo,
+            String professorId, boolean somenteCriar) throws InterruptedException, ExecutionException {
         if (uid.length() > 128 || uid.equals("IMPORTACAO_INICIAL") || uid.equals("SISTEMA")) {
             throw Banco.invalido("Informe o UID de uma conta do Firebase Authentication.");
         }
         String autor = Autor.atual();
-        if (uid.equals(autor) && (!ativo || !perfil.equals("ADMIN"))) {
+        if (uid.equals(autor) && (!ativo || !podeAdministrar(perfil))) {
             throw Banco.conflito("Um administrador não pode retirar o próprio acesso administrativo.");
         }
         var documento = banco.documento(COLECAO, uid);
         return banco.transacao(tx -> {
             var atual = tx.get(documento).get();
+            if (somenteCriar && atual.exists()) throw Banco.conflito("Esta conta já tem cadastro. Abra-a para editar.");
             Map<String, Object> antes = atual.exists() ? atual.getData() : null;
             Timestamp criadoEm = atual.exists() ? atual.getTimestamp("criadoEm") : Timestamp.now();
             var depois = dados(nome.strip(), email, perfil, ativo, criadoEm);
@@ -86,6 +97,10 @@ public class UsuarioService {
             banco.gravar(tx, documento, antes, depois, antes == null ? "CADASTRO" : "EDICAO", autor);
             return Banco.resposta(uid, depois);
         });
+    }
+
+    public static boolean podeAdministrar(String perfil) {
+        return "ADMIN".equals(perfil) || "PROFESSOR".equals(perfil);
     }
 
     private Optional<String> perfil(Boolean ativo, String perfil) {
