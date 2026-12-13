@@ -92,21 +92,23 @@ function editar(aula) {
 const titulo = aula => nome('disciplinas',aula.disciplinaId)+' · '+nome('turmas',aula.turmaId);
 function cartao(aula, controles) {
     const card=document.createElement('article'), h=document.createElement('strong'), p=document.createElement('p');
+    const corpo=document.createElement('div');corpo.className='aula-corpo';card.append(corpo);
     h.textContent=titulo(aula); const [data,inicio]=partes(aula.inicio);
     const sala=achar('salas',aula.salaId);
     p.textContent=[data.split('-').reverse().join('/'),inicio+'–'+partes(aula.fim)[1],sala?.nome,
         sala?.bloco?'Bloco '+sala.bloco:null,sala?.andar!=null?andarLabel(sala.andar):null,aula.status==='CANCELADA'?'Cancelada':null].filter(Boolean).join(' · ');
-    card.append(h,p);
-    if(aula.observacao){const obs=document.createElement('p');obs.textContent=aula.observacao;card.append(obs);}
+    corpo.append(h,p);
+    if(aula.observacao){const obs=document.createElement('p');obs.textContent=aula.observacao;corpo.append(obs);}
     if(controles){
+        const acoes=document.createElement('div');acoes.className='aula-acoes';card.append(acoes);
         const label=document.createElement('label'), check=document.createElement('input');
         check.type='checkbox';check.checked=selecionadas.has(aula.id);
         check.onchange=()=>{if(check.checked)selecionadas.add(aula.id);else selecionadas.delete(aula.id);atualizarLote();};
-        check.setAttribute('aria-label','Selecionar '+titulo(aula));label.append(check,' Selecionar');card.append(label);
+        check.setAttribute('aria-label','Selecionar '+titulo(aula));label.append(check,' Selecionar');acoes.append(label);
         for(const [rotulo,acao] of [['Editar',()=>editar(aula)],['Excluir',()=>excluir([aula])]]){
             if(rotulo==='Editar'&&aula.status==='CANCELADA')continue;
             const b=document.createElement('button');b.type='button';b.textContent=rotulo;b.onclick=acao;
-            if(rotulo==='Excluir')b.className='excluir';card.append(b);
+            if(rotulo==='Excluir')b.className='excluir';acoes.append(b);
         }
     }
     return card;
@@ -134,7 +136,17 @@ function render() {
     el('lista').replaceChildren(...(lista.length?lista.map(a=>cartao(a,true)):['Nenhuma aula encontrada.']));
     atualizarLote();
 }
-for(const id of ['periodo','filtro-curso','filtro-turma','filtro-turno','filtro-materia','filtro-data','busca']){
+for (const aba of document.querySelectorAll('[data-periodo]')) {
+    aba.onclick = () => {
+        el('periodo').value = aba.dataset.periodo;
+        for (const outra of document.querySelectorAll('[data-periodo]')) {
+            outra.setAttribute('aria-pressed', String(outra === aba));
+        }
+        selecionadas.clear();
+        render();
+    };
+}
+for(const id of ['filtro-curso','filtro-turma','filtro-turno','filtro-materia','filtro-data','busca']){
     el(id).oninput=()=>{selecionadas.clear();if(catalogos)render();};
 }
 async function excluir(itens) {
@@ -172,11 +184,12 @@ async function abrirPortal(){
         preencher(el('filtro-'+id),opcoes(catalogos[tipo]),'Todos');
     }
     el('acesso').hidden=true;el('painel').hidden=false;
+    document.body.classList.add('autenticado');
     limpar();render();aviso('');
 }
 const login=el('login');
 login.onsubmit=async event=>{
-    event.preventDefault(); const senha=login.elements.senha, botao=login.querySelector('button');
+    event.preventDefault(); const senha=login.elements.senha, botao=login.querySelector('button[type=submit]');
     botao.disabled=true;aviso('Entrando…');
     try{
         await sdk.setPersistence(auth,login.elements.lembrar.checked?sdk.browserLocalPersistence:sdk.browserSessionPersistence);
@@ -204,4 +217,5 @@ try {
         try{await abrirPortal();}catch(e){await sdk.signOut(auth);aviso(e.message);el('acesso').hidden=false;}
     }else{el('acesso').hidden=false;aviso('');}
 }catch{aviso('Não foi possível carregar a autenticação. Atualize a página para tentar novamente.');}
+
 
