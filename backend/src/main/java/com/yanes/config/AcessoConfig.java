@@ -49,9 +49,14 @@ public class AcessoConfig {
                 try {
                     var identidade = tokens.verificar(autorizacao.substring(7));
                     var usuario = usuarios.autorizar(identidade, adminInicial);
-                    if (usuario.isEmpty() || (admin && !UsuarioService.podeAdministrar(usuario.get()))
+                    if (usuario.isEmpty()) {
+                        erro(response, 403, "Esta conta não tem um perfil ativo no Sala certa! Solicite a liberação à coordenação.");
+                        return false;
+                    }
+                    if ((admin && !UsuarioService.podeAdministrar(usuario.get()))
                             || (portal && !usuario.get().equals("PROFESSOR"))) {
-                        erro(response, 403, "A conta não tem permissão para esta operação.");
+                        erro(response, 403, portal ? "Este portal exige um perfil de professor vinculado."
+                                : "Esta área exige acesso administrativo.");
                         return false;
                     }
                     request.setAttribute(Autor.ATRIBUTO, identidade.uid());
@@ -110,4 +115,5 @@ public class AcessoConfig {
         };
     }
 }
+
 

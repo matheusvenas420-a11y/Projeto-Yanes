@@ -22,7 +22,7 @@ function selecionarPagina() {
     const rota = new URLSearchParams(location.search).get('pagina');
     pagina = Object.hasOwn(paginas, rota) ? rota : 'campus';
     secao = paginas[pagina];
-    document.title = secao.titulo + ' · Yanes';
+    document.title = secao.titulo + ' · Sala certa!';
     el('titulo').textContent = secao.titulo;
     for (const link of links) {
         if (link.search === '?pagina=' + pagina) link.setAttribute('aria-current', 'page');
@@ -314,6 +314,7 @@ if(el('consulta')){
     for(const id of ['categoria','local-consulta','situacao-consulta'])el(id).onchange=consultarCadastros;
 }
 restaurar();
+
 
 
 
