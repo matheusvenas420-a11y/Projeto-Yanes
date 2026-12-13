@@ -43,12 +43,12 @@ public class UsuarioController {
     @PutMapping("/{uid}")
     public Map<String, Object> gravar(@PathVariable String uid, @Valid @RequestBody UsuarioRequest dto)
             throws InterruptedException, ExecutionException {
-        return usuarios.gravar(uid, dto.nome(), dto.email(), dto.perfil().name(), dto.ativo());
+        return usuarios.gravar(uid, dto.nome(), dto.email(), dto.perfil().name(), dto.ativo(), dto.professorId());
     }
 
-    public enum Perfil { ADMIN, CONSULTA }
+    public enum Perfil { ADMIN, CONSULTA, PROFESSOR }
 
     public record UsuarioRequest(@NotBlank @Size(max = 100) String nome, @Email @Size(max = 254) String email,
-            @NotNull Perfil perfil, @NotNull Boolean ativo) {
+            @NotNull Perfil perfil, @NotNull Boolean ativo, @Size(max = 128) String professorId) {
     }
 }

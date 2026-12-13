@@ -65,6 +65,14 @@ public class AulaService {
     }
 
     public Map<String, Object> gravar(String id, AulaRequest dto) throws InterruptedException, ExecutionException {
+        return gravar(id, dto, null);
+    }
+
+    public Map<String, Object> gravarProfessor(String id, AulaRequest dto) throws InterruptedException, ExecutionException {
+        return gravar(id, dto, Autor.atual());
+    }
+
+    private Map<String, Object> gravar(String id, AulaRequest dto, String uid) throws InterruptedException, ExecutionException {
         Timestamp inicio = Banco.timestamp(dto.inicio().toInstant());
         Timestamp fim = Banco.timestamp(dto.fim().toInstant());
         if (inicio.compareTo(fim) >= 0) {
@@ -78,9 +86,11 @@ public class AulaService {
         String autor = Autor.atual();
 
         return banco.transacao(tx -> {
+            if (uid != null && !dto.professorId().equals(professorDoPortal(tx, uid))) throw acessoProfessor();
             Map<String, Object> antes = null;
             if (id != null) {
                 var atual = Banco.existente(tx.get(documento).get(), "Aula");
+                if (uid != null && !dto.professorId().equals(atual.getString("professorId"))) throw acessoProfessor();
                 if (!AgendaConsultas.agendada(atual)) {
                     throw Banco.conflito("A aula está cancelada.");
                 }
@@ -115,6 +125,44 @@ public class AulaService {
             banco.gravar(tx, documento, antes, depois, antes == null ? "CADASTRO" : "EDICAO", autor);
             return Banco.resposta(documento.getId(), depois);
         });
+    }
+
+    public String professorDoPortal() throws InterruptedException, ExecutionException {
+        String uid = Autor.atual();
+        return banco.transacao(tx -> professorDoPortal(tx, uid));
+    }
+
+    private String professorDoPortal(Transaction tx, String uid) throws InterruptedException, ExecutionException {
+        var conta = tx.get(banco.documento("usuarios", uid)).get();
+        String professor = conta.getString("professorId");
+        if (!Boolean.TRUE.equals(conta.getBoolean("ativo")) || !"PROFESSOR".equals(conta.getString("perfil"))
+                || professor == null) throw acessoProfessor();
+        Banco.exigirAtivo(tx.get(banco.documento("professores", professor)).get(), "Professor");
+        return professor;
+    }
+
+    public void excluirDoProfessor(List<String> ids) throws InterruptedException, ExecutionException {
+        String uid = Autor.atual();
+        banco.transacao(tx -> {
+            String professor = professorDoPortal(tx, uid);
+            var selecionadas = new java.util.ArrayList<DocumentSnapshot>();
+            for (String id : new java.util.LinkedHashSet<>(ids)) {
+                var atual = Banco.existente(tx.get(banco.documento(AULAS, id)).get(), "Aula");
+                if (!professor.equals(atual.getString("professorId"))) throw acessoProfessor();
+                selecionadas.add(atual);
+            }
+            for (var atual : selecionadas) {
+                var ref = atual.getReference();
+                tx.delete(ref);
+                Banco.auditar(ref.getFirestore(), tx, ref, atual.getData(), null, "EXCLUSAO", uid);
+            }
+            return null;
+        });
+    }
+
+    private static org.springframework.web.server.ResponseStatusException acessoProfessor() {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Esta operação exige o vínculo com o professor da aula.");
     }
 
     public Map<String, Object> cancelar(String id, String motivo) throws InterruptedException, ExecutionException {

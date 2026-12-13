@@ -50,7 +50,7 @@ public class UsuarioService {
         return Banco.resposta(Banco.existente(banco.documento(COLECAO, uid).get().get(), "Usuário"));
     }
 
-    public Map<String, Object> gravar(String uid, String nome, String email, String perfil, boolean ativo)
+    public Map<String, Object> gravar(String uid, String nome, String email, String perfil, boolean ativo, String professorId)
             throws InterruptedException, ExecutionException {
         if (uid.length() > 128 || uid.equals("IMPORTACAO_INICIAL") || uid.equals("SISTEMA")) {
             throw Banco.invalido("Informe o UID de uma conta do Firebase Authentication.");
@@ -65,6 +65,15 @@ public class UsuarioService {
             Map<String, Object> antes = atual.exists() ? atual.getData() : null;
             Timestamp criadoEm = atual.exists() ? atual.getTimestamp("criadoEm") : Timestamp.now();
             var depois = dados(nome.strip(), email, perfil, ativo, criadoEm);
+            if ("PROFESSOR".equals(perfil)) {
+                var professor = banco.documento("professores", professorId);
+                Banco.exigirAtivo(tx.get(professor).get(), "Professor");
+                var contas = tx.get(banco.consulta(COLECAO).whereEqualTo("professorId", professorId)).get();
+                if (contas.getDocuments().stream().anyMatch(conta -> !uid.equals(conta.getId()))) {
+                    throw Banco.conflito("Este professor já possui uma conta vinculada.");
+                }
+                depois.put("professorId", professorId);
+            }
             if (atual.exists() && Boolean.TRUE.equals(atual.getBoolean("ativo")) && "ADMIN".equals(atual.getString("perfil"))
                     && (!ativo || !perfil.equals("ADMIN"))) {
                 var administradores = banco.consulta(COLECAO).whereEqualTo("perfil", "ADMIN");
@@ -80,7 +89,7 @@ public class UsuarioService {
     }
 
     private Optional<String> perfil(Boolean ativo, String perfil) {
-        return Boolean.TRUE.equals(ativo) && ("ADMIN".equals(perfil) || "CONSULTA".equals(perfil))
+        return Boolean.TRUE.equals(ativo) && ("ADMIN".equals(perfil) || "CONSULTA".equals(perfil) || "PROFESSOR".equals(perfil))
                 ? Optional.of(perfil) : Optional.empty();
     }
 

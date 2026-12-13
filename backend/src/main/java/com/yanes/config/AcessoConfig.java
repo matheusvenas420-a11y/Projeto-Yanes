@@ -34,7 +34,8 @@ public class AcessoConfig {
                 String caminho = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
                 boolean consulta = request.getMethod().equals("GET") || request.getMethod().equals("HEAD");
                 boolean perfil = caminho.equals("/api/usuarios/me");
-                boolean admin = !consulta || !perfil;
+                boolean portal = caminho.startsWith("/api/portal-professor/");
+                boolean admin = (!consulta || !perfil) && !portal;
                 if (request.getMethod().equals("OPTIONS") || (consulta && (caminho.equals("/api/beacons/{identificadorBLE}")
                         || caminho.equals("/api/beacons/{identificadorBLE}/sala")))) {
                     return true;
@@ -48,7 +49,8 @@ public class AcessoConfig {
                 try {
                     var identidade = tokens.verificar(autorizacao.substring(7));
                     var usuario = usuarios.autorizar(identidade, adminInicial);
-                    if (usuario.isEmpty() || (admin && !usuario.get().equals("ADMIN"))) {
+                    if (usuario.isEmpty() || (admin && !usuario.get().equals("ADMIN"))
+                            || (portal && !usuario.get().equals("PROFESSOR"))) {
                         erro(response, 403, "A conta não tem permissão para esta operação.");
                         return false;
                     }
