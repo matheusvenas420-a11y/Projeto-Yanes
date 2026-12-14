@@ -4,7 +4,7 @@ const form = el('form'), campos = form.elements, lista = el('conta');
 let auth, sdk, contas;
 async function api(rota, method='GET', body) {
     const token = await auth.currentUser.getIdToken();
-    const r = await fetch('/api/' + rota, {method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    const r = await fetch(window.yanesApiUrl('/api/' + rota), {method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         body:body === undefined ? undefined : JSON.stringify(body)});
     const dados = await r.json().catch(()=>null);
     if (!r.ok) throw Error(dados?.detail || dados?.message || 'Não foi possível concluir a operação.');
@@ -60,7 +60,7 @@ el('convite').onclick=async()=>{
 };
 try{
     const base='https://www.gstatic.com/firebasejs/11.10.0/';
-    const [{initializeApp},mod,config]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),fetch('/auth/config').then(r=>r.json())]);
+    const [{initializeApp},mod,config]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),fetch(window.yanesApiUrl('/auth/config')).then(r=>r.json())]);
     sdk=mod;auth=sdk.getAuth(initializeApp(config));await auth.authStateReady();
     if(!auth.currentUser) throw Error('Entre pelo painel administrativo ou pelo portal do professor para gerenciar contas.');
     await carregar();

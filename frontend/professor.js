@@ -17,7 +17,7 @@ const partes = valor => {
 
 async function api(rota, metodo = 'GET', corpo) {
     const token = await auth.currentUser.getIdToken();
-    const resposta = await fetch('/api/portal-professor/' + rota, {
+    const resposta = await fetch(window.yanesApiUrl('/api/portal-professor/' + rota), {
         method:metodo, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         body:corpo === undefined ? undefined : JSON.stringify(corpo)
     });
@@ -228,7 +228,7 @@ el('recuperar').onclick=async()=>{
 el('sair').onclick=async()=>{await sdk.signOut(auth);location.reload();};
 try {
     const base='https://www.gstatic.com/firebasejs/11.10.0/';
-    const [{initializeApp},mod,config]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),fetch('/auth/config').then(r=>r.json())]);
+    const [{initializeApp},mod,config]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),fetch(window.yanesApiUrl('/auth/config')).then(r=>r.json())]);
     sdk=mod;auth=sdk.getAuth(initializeApp(config));await auth.authStateReady();
     if(auth.currentUser){
         try{await abrirPortal();}catch(e){await sdk.signOut(auth);aviso(e.message);el('acesso').hidden=false;}

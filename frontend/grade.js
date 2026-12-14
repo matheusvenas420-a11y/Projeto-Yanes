@@ -7,7 +7,7 @@ const labels={codigo:'Código',nome:'Nome',temAndares:'Tem andares acima do tér
 let db={}, auth;
 const type=()=>el('tipo').value, opt=(s,v,t)=>s.add(new Option(t,v)), find=(c,id)=>db[c]?.find(r=>r.id===id)||{};
 const local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString(), date=d=>local(d).slice(0,10);
-async function api(route,method='GET',body){const r=await fetch('/api/'+route,{method,headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.status===204)return;const x=await r.json();if(!r.ok)throw Error(x.detail||x.message||'Falha ao salvar ou carregar');return x}
+async function api(route,method='GET',body){const r=await fetch(window.yanesApiUrl('/api/'+route),{method,headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.status===204)return;const x=await r.json();if(!r.ok)throw Error(x.detail||x.message||'Falha ao salvar ou carregar');return x}
 function report(e){el('msg').textContent=e.message}
 const paginas = {
     consulta: {titulo: 'Consultar cadastros', tipos: [], dados: Object.keys(names)},
@@ -85,7 +85,7 @@ async function firebase() {
     const sdk = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     if (!auth) {
         const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
-        const response = await fetch('/auth/config');
+        const response = await fetch(window.yanesApiUrl('/auth/config'));
         const config = await response.json();
         if (!config.apiKey) throw Error('Configure FIREBASE_WEB_API_KEY no servidor para habilitar o login.');
         auth = sdk.getAuth(initializeApp(config));

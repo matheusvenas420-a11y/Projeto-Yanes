@@ -110,6 +110,8 @@ public class AcessoConfig {
                     registry.addMapping("/api/**").allowedOrigins(origens)
                             .allowedMethods("GET", "HEAD", "POST", "PUT", "PATCH", "OPTIONS")
                             .allowedHeaders("Authorization", "Content-Type");
+                    registry.addMapping("/auth/config").allowedOrigins(origens)
+                            .allowedMethods("GET").allowedHeaders("Content-Type");
                 }
             }
         };
