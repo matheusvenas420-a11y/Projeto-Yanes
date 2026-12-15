@@ -13,9 +13,10 @@ public class ContratoMvpTest {
         assertEquals("yanes-0002", IdentificadorBeacon.doNomeAnunciado("yanes-0002"));
         assertEquals("C303-LAB10-034", IdentificadorBeacon.doNomeAnunciado("C303-LAB10-034"));
         assertEquals("Sala 3 / Laboratório", IdentificadorBeacon.doNomeAnunciado("Sala 3 / Laboratório"));
+        assertEquals("é".repeat(13), IdentificadorBeacon.doNomeAnunciado("é".repeat(13)));
         assertNull(IdentificadorBeacon.doNomeAnunciado(null));
         assertNull(IdentificadorBeacon.doNomeAnunciado("   "));
-        assertNull(IdentificadorBeacon.doNomeAnunciado("x".repeat(65)));
+        assertNull(IdentificadorBeacon.doNomeAnunciado("x".repeat(27)));
     }
 
     @Test

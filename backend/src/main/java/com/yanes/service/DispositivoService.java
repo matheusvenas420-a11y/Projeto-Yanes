@@ -11,6 +11,7 @@ import com.yanes.repository.SalaRepository;
 import com.yanes.repository.Banco;
 
 import java.util.List;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutionException;
 
 import org.springframework.http.HttpStatus;
@@ -96,8 +97,8 @@ public class DispositivoService {
 
     private String normalizarIdentificador(String identificador) {
         if (identificador == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o identificador BLE.");
-        if (identificador.isBlank() || identificador.length() > 64 || identificador.chars().anyMatch(Character::isISOControl)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um identificador BLE com até 64 caracteres.");
+        if (identificador.isBlank() || identificador.getBytes(StandardCharsets.UTF_8).length > 26 || identificador.chars().anyMatch(Character::isISOControl)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um identificador BLE com até 26 bytes UTF-8.");
         }
         return identificador;
     }
