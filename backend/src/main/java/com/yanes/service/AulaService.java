@@ -135,8 +135,9 @@ public class AulaService {
     private String professorDoPortal(Transaction tx, String uid) throws InterruptedException, ExecutionException {
         var conta = tx.get(banco.documento("usuarios", uid)).get();
         String professor = conta.getString("professorId");
-        if (!Boolean.TRUE.equals(conta.getBoolean("ativo")) || !"PROFESSOR".equals(conta.getString("perfil"))
-                || professor == null) throw acessoProfessor();
+        if (!Boolean.TRUE.equals(conta.getBoolean("ativo")) || professor == null || professor.isBlank()) {
+            throw acessoProfessor();
+        }
         Banco.exigirAtivo(tx.get(banco.documento("professores", professor)).get(), "Professor");
         return professor;
     }

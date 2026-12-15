@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 
 import org.springframework.stereotype.Service;
@@ -26,20 +27,67 @@ public class UsuarioService {
     public Optional<String> autorizar(Identidade identidade, String adminInicial)
             throws InterruptedException, ExecutionException {
         var documento = banco.documento(COLECAO, identidade.uid());
-        var atual = documento.get().get();
-        if (!atual.exists() && identidade.uid().equals(adminInicial)) {
-            return banco.transacao(tx -> {
-                var existente = tx.get(documento).get();
-                if (existente.exists()) {
-                    return perfil(existente.getBoolean("ativo"), existente.getString("perfil"));
+        return banco.transacao(tx -> {
+            var atual = tx.get(documento).get();
+            if (atual.exists() && !Boolean.TRUE.equals(atual.getBoolean("ativo"))) {
+                return Optional.empty();
+            }
+
+            String papelAtual = atual.exists() ? atual.getString("perfil") : null;
+            String papel = "ADMIN".equals(papelAtual) || "CONSULTA".equals(papelAtual) || "PROFESSOR".equals(papelAtual)
+                    ? papelAtual
+                    : identidade.uid().equals(adminInicial) ? "ADMIN" : "PROFESSOR";
+            String professorExistente = atual.exists() ? atual.getString("professorId") : null;
+            boolean papelValido = "ADMIN".equals(papelAtual) || "CONSULTA".equals(papelAtual)
+                    || "PROFESSOR".equals(papelAtual);
+            if (atual.exists() && papelValido && professorExistente != null && !professorExistente.isBlank()) {
+                return Optional.of(papel);
+            }
+            Timestamp criadoEm = atual.exists() && atual.getTimestamp("criadoEm") != null
+                    ? atual.getTimestamp("criadoEm") : Timestamp.now();
+            String nome = atual.exists() && atual.getString("nome") != null && !atual.getString("nome").isBlank()
+                    ? atual.getString("nome") : nomePadrao(identidade);
+            String email = atual.exists() && atual.getString("email") != null
+                    ? atual.getString("email") : identidade.email();
+            Map<String, Object> antes = atual.exists() ? atual.getData() : null;
+            Map<String, Object> depois = dados(nome, email, papel, true, criadoEm);
+
+            String professorId = professorExistente;
+            if (professorId != null && !professorId.isBlank()) {
+                depois.put("professorId", professorId);
+            } else {
+                professorId = identidade.uid();
+                var professorRef = banco.documento("professores", professorId);
+                var professorAtual = tx.get(professorRef).get();
+                if (!professorAtual.exists()) {
+                    Map<String, Object> professor = new LinkedHashMap<>();
+                    professor.put("matricula", matriculaAutomatica(identidade.uid()));
+                    professor.put("nome", nome);
+                    professor.put("ativo", true);
+                    professor.put("criadoEm", Timestamp.now());
+                    banco.gravar(tx, professorRef, null, professor, "CADASTRO_AUTOMATICO", identidade.uid());
                 }
-                String nome = identidade.nome() == null || identidade.nome().isBlank() ? "Administrador" : identidade.nome();
-                var dados = dados(nome, identidade.email(), "ADMIN", true, Timestamp.now());
-                banco.gravar(tx, documento, null, dados, "CADASTRO", identidade.uid());
-                return Optional.of("ADMIN");
-            });
+                depois.put("professorId", professorId);
+            }
+
+            banco.gravar(tx, documento, antes, depois,
+                    antes == null ? "CADASTRO_AUTOMATICO" : "ATUALIZACAO_AUTOMATICA", identidade.uid());
+            return Optional.of(papel);
+        });
+    }
+
+    private static String nomePadrao(Identidade identidade) {
+        if (identidade.nome() != null && !identidade.nome().isBlank()) return identidade.nome().strip();
+        if (identidade.email() != null && identidade.email().contains("@")) {
+            return identidade.email().substring(0, identidade.email().indexOf('@'));
         }
-        return atual.exists() ? perfil(atual.getBoolean("ativo"), atual.getString("perfil")) : Optional.empty();
+        return "Professor";
+    }
+
+    private static String matriculaAutomatica(String uid) {
+        String hash = UUID.nameUUIDFromBytes(uid.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                .toString().replace("-", "").toUpperCase();
+        return "AUTO-" + hash.substring(0, 25);
     }
 
     public List<Map<String, Object>> listar() throws InterruptedException, ExecutionException {
@@ -100,12 +148,7 @@ public class UsuarioService {
     }
 
     public static boolean podeAdministrar(String perfil) {
-        return "ADMIN".equals(perfil) || "PROFESSOR".equals(perfil);
-    }
-
-    private Optional<String> perfil(Boolean ativo, String perfil) {
-        return Boolean.TRUE.equals(ativo) && ("ADMIN".equals(perfil) || "CONSULTA".equals(perfil) || "PROFESSOR".equals(perfil))
-                ? Optional.of(perfil) : Optional.empty();
+        return "ADMIN".equals(perfil) || "CONSULTA".equals(perfil) || "PROFESSOR".equals(perfil);
     }
 
     private Map<String, Object> dados(String nome, String email, String perfil, boolean ativo, Timestamp criadoEm) {

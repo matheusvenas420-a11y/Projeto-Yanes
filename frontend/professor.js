@@ -213,7 +213,7 @@ login.onsubmit=async event=>{
         await sdk.signInWithEmailAndPassword(auth,login.elements.email.value.trim(),senha.value);
         await abrirPortal();
     }catch(e){
-        aviso(e.code?'Não foi possível entrar. Confira seu e-mail e sua senha.':e.message+' Se for seu primeiro acesso, procure a coordenação.');
+        aviso(e.code?'Não foi possível entrar. Confira seu e-mail e sua senha.':e.message);
         if(auth.currentUser) await sdk.signOut(auth);
     }finally{senha.value='';botao.disabled=false;}
 };
