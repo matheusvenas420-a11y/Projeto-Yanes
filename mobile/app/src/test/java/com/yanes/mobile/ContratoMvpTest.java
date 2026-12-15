@@ -8,15 +8,14 @@ import static org.junit.Assert.assertThrows;
 
 public class ContratoMvpTest {
     @Test
-    public void leApenasNomesAnunciadosDoYanes() {
+    public void aceitaIdentificadoresLivresDeBeacon() {
         assertEquals("YANES-0001", IdentificadorBeacon.doNomeAnunciado("YANES-0001"));
-        assertEquals("YANES-0002", IdentificadorBeacon.doNomeAnunciado("yanes-0002"));
+        assertEquals("yanes-0002", IdentificadorBeacon.doNomeAnunciado("yanes-0002"));
+        assertEquals("C303-LAB10-034", IdentificadorBeacon.doNomeAnunciado("C303-LAB10-034"));
+        assertEquals("Sala 3 / Laboratório", IdentificadorBeacon.doNomeAnunciado("Sala 3 / Laboratório"));
         assertNull(IdentificadorBeacon.doNomeAnunciado(null));
-        assertNull(IdentificadorBeacon.doNomeAnunciado("C303-LAB10-034"));
-        assertNull(IdentificadorBeacon.doNomeAnunciado("YANES-0001/api"));
-        assertNull(IdentificadorBeacon.doNomeAnunciado("YANES-ß"));
-        assertNull(IdentificadorBeacon.doNomeAnunciado("YANES-"));
-        assertNull(IdentificadorBeacon.doNomeAnunciado("YANES-" + "1".repeat(59)));
+        assertNull(IdentificadorBeacon.doNomeAnunciado("   "));
+        assertNull(IdentificadorBeacon.doNomeAnunciado("x".repeat(65)));
     }
 
     @Test

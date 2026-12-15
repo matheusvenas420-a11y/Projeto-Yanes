@@ -11,9 +11,7 @@ import com.yanes.repository.SalaRepository;
 import com.yanes.repository.Banco;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
-import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,8 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class DispositivoService {
-
-    private static final Pattern IDENTIFICADOR_BLE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9:_-]{0,63}");
 
     private final DispositivoRepository dispositivos;
     private final SalaRepository salas;
@@ -99,11 +95,11 @@ public class DispositivoService {
     }
 
     private String normalizarIdentificador(String identificador) {
-        String valor = identificador.strip();
-        if (!IDENTIFICADOR_BLE.matcher(valor).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O identificador BLE é inválido.");
+        if (identificador == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o identificador BLE.");
+        if (identificador.isBlank() || identificador.length() > 64 || identificador.chars().anyMatch(Character::isISOControl)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um identificador BLE com até 64 caracteres.");
         }
-        return valor.toUpperCase(Locale.ROOT);
+        return identificador;
     }
 
     private ResponseStatusException beaconIndisponivel() {

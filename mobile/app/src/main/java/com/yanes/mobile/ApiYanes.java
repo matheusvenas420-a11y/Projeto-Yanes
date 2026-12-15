@@ -33,7 +33,7 @@ final class ApiYanes {
     }
 
     static AgendaSala consultar(String base, String id) throws IOException, JSONException, ErroHttp {
-        HttpURLConnection conexao = (HttpURLConnection) new URL(base + "/api/beacons/" + id).openConnection();
+        HttpURLConnection conexao = (HttpURLConnection) new URL(base + "/api/beacons/consulta?identificadorBLE=" + android.net.Uri.encode(id)).openConnection();
         try {
             conexao.setInstanceFollowRedirects(false);
             conexao.setConnectTimeout(6_000);

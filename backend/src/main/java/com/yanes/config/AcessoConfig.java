@@ -34,7 +34,8 @@ public class AcessoConfig {
                 String caminho = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
                 boolean consulta = request.getMethod().equals("GET") || request.getMethod().equals("HEAD");
                 if (request.getMethod().equals("OPTIONS") || (consulta && (caminho.equals("/api/beacons/{identificadorBLE}")
-                        || caminho.equals("/api/beacons/{identificadorBLE}/sala")))) {
+                        || caminho.equals("/api/beacons/{identificadorBLE}/sala")
+                        || caminho.equals("/api/beacons/consulta")))) {
                     return true;
                 }
 

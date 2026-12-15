@@ -6,7 +6,6 @@ import com.yanes.repository.Banco;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,8 +26,10 @@ public class InventarioBeaconController {
     @PostMapping
     @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public Map<String, Object> cadastrar(@RequestBody Cadastro dto) throws InterruptedException, ExecutionException {
-        String id = dto.identificadorBLE() == null ? "" : dto.identificadorBLE().strip().toUpperCase(Locale.ROOT);
-        if (!id.matches("YANES-[A-Z0-9][A-Z0-9:_-]{0,57}")) throw Banco.invalido("Informe um identificador como YANES-0001.");
+        String id = dto.identificadorBLE() == null ? "" : dto.identificadorBLE();
+        if (id.isBlank() || id.length() > 64 || id.chars().anyMatch(Character::isISOControl)) {
+            throw Banco.invalido("Informe um identificador BLE com até 64 caracteres.");
+        }
         if (dto.bloco() == null || dto.andar() == null) throw Banco.invalido("Selecione bloco e andar.");
         String autor = Autor.atual();
         var ref = banco.novo("dispositivos");
