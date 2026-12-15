@@ -95,7 +95,7 @@ public class AcessoConfig {
                         .filter(origem -> !origem.isEmpty() && !origem.contains("*")).toArray(String[]::new);
                 if (origens.length > 0) {
                     registry.addMapping("/api/**").allowedOrigins(origens)
-                            .allowedMethods("GET", "HEAD", "POST", "PUT", "PATCH", "OPTIONS")
+                            .allowedMethods("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                             .allowedHeaders("Authorization", "Content-Type");
                     registry.addMapping("/auth/config").allowedOrigins(origens)
                             .allowedMethods("GET").allowedHeaders("Content-Type");

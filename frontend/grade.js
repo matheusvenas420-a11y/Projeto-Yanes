@@ -5,10 +5,16 @@ const fields={'inventario-beacons':'identificadorBLE bloco andar',blocos:'codigo
 const refs={cursoId:'cursos',turnoId:'turnos',turmaId:'turmas',disciplinaId:'disciplinas',professorId:'professores',salaId:'salas'};
 const labels={codigo:'Código',nome:'Nome',temAndares:'Tem andares acima do térreo?',quantidadeAndares:'Quantos?',bloco:'Bloco',andar:'Andar',capacidade:'Capacidade',descricao:'Descrição',identificadorBLE:'Identificador BLE',cursoId:'Curso',turnoId:'Turno',semestre:'Semestre',matricula:'Matrícula',turmaId:'Turma',data:'Dia da aula',inicio:'Início',fim:'Fim',disciplinaId:'Matéria',professorId:'Professor',salaId:'Sala',horarioInicio:'Início do turno',horarioFim:'Fim do turno'};
 const identificadorBeaconValido=/^YANES-[A-Z0-9][A-Z0-9:_-]{0,57}$/;
-let db={}, auth;
+let db={}, auth, usuarioAtivo;
+async function tokenApi() {
+    const usuario = auth?.currentUser || usuarioAtivo;
+    if (!usuario) throw Error('Sua sessão expirou. Entre novamente para continuar.');
+    return usuario.getIdToken();
+}
+
 const type=()=>el('tipo').value, opt=(s,v,t)=>s.add(new Option(t,v)), find=(c,id)=>db[c]?.find(r=>r.id===id)||{};
 const local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString(), date=d=>local(d).slice(0,10);
-async function api(route,method='GET',body){const r=await window.yanesApiFetch('/api/'+route,{method,headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.status===204)return;const x=await r.json().catch(()=>null);if(!r.ok)throw Error(x?.detail||x?.message||`A API respondeu HTTP ${r.status} em ${r.url}.`);if(x===null)throw Error(`A API respondeu sem JSON em ${r.url}.`);return x}
+async function api(route,method='GET',body){const r=await window.yanesApiFetch('/api/'+route,{method,headers:{Authorization:'Bearer '+await tokenApi(),'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.status===204)return;const x=await r.json().catch(()=>null);if(!r.ok)throw Error(x?.detail||x?.message||`A API respondeu HTTP ${r.status} em ${r.url}.`);if(x===null)throw Error(`A API respondeu sem JSON em ${r.url}.`);return x}
 function report(e){const msg=el('msg');msg.textContent=e?.message||String(e);msg.dataset.state='error'}
 let modeloFirmwareBeacon;
 async function baixarFirmwareBeacon(beacon){
@@ -163,7 +169,8 @@ el('login').onsubmit = async event => {
     button.disabled = true;
     try {
         const sdk = await firebase();
-        await sdk.signInWithEmailAndPassword(auth, form.elements.email.value.trim(), form.elements.senha.value);
+        const credencial = await sdk.signInWithEmailAndPassword(auth, form.elements.email.value.trim(), form.elements.senha.value);
+        usuarioAtivo = credencial.user;
         const continuar = new URLSearchParams(location.search).get('continuar');
         if (continuar === 'professor.html' || continuar === 'acessos.html') {
             location.assign(continuar);
@@ -173,19 +180,21 @@ el('login').onsubmit = async event => {
         mostrarPainel();
     } catch (err) {
         if (auth) await auth.signOut();
+        usuarioAtivo = null;
         form.elements.senha.value = '';
         report(err.code === 'auth/network-request-failed'
             ? Error(`Não foi possível conectar ao Firebase Authentication. Confira sua conexão. Detalhe: ${err.message}`)
             : err.code ? Error('Não foi possível entrar. Confira a conta e a senha.') : err);
     } finally { button.disabled = false; }
 };
-el('sair').onclick = async () => { await auth.signOut(); location.reload(); };
+el('sair').onclick = async () => { await auth.signOut(); usuarioAtivo = null; location.reload(); };
 async function restaurar() {
     el('login').querySelector('button').disabled = true;
     try {
         await firebase();
         await auth.authStateReady();
-        if (auth.currentUser) { await load(false); mostrarPainel(); }
+        usuarioAtivo = auth.currentUser;
+        if (usuarioAtivo) { await load(false); mostrarPainel(); }
     } catch (err) { report(err); }
     finally { el('login').querySelector('button').disabled = false; if (el('painel').hidden) el('login').hidden = false; }
 }

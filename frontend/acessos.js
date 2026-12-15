@@ -1,9 +1,11 @@
 const el = id => document.getElementById(id);
 const estado = (msg, tipo = 'info') => { el('estado').textContent = msg; el('estado').dataset.state = tipo; };
 const form = el('form'), campos = form.elements, lista = el('conta');
-let auth, sdk, contas;
+let auth, sdk, contas, usuarioAtivo;
 async function api(rota, method='GET', body) {
-    const token = await auth.currentUser.getIdToken();
+    const usuario = auth?.currentUser || usuarioAtivo;
+    if (!usuario) throw Error('Sua sessão expirou. Entre novamente para continuar.');
+    const token = await usuario.getIdToken();
     const r = await window.yanesApiFetch('/api/' + rota, {method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         body:body === undefined ? undefined : JSON.stringify(body)});
     const dados = await r.json().catch(()=>null);
@@ -55,7 +57,8 @@ try{
     if (!response.ok) throw Error(`A API respondeu HTTP ${response.status} em ${response.url}. Confira API_BASE_URL.`);
     const config=await response.json().catch(()=>{throw Error(`A API respondeu com um formato inesperado em ${response.url}. Confira API_BASE_URL.`);});
     sdk=mod;auth=sdk.getAuth(initializeApp(config));await auth.authStateReady();
-    if(!auth.currentUser){location.replace('/?continuar=acessos.html');throw Error('Redirecionando para o acesso compartilhado.');}
+    usuarioAtivo=auth.currentUser;
+    if(!usuarioAtivo){location.replace('/?continuar=acessos.html');throw Error('Redirecionando para o acesso compartilhado.');}
     await carregar();
     el('painel').hidden=false;estado('');
 }catch(e){estado(e.message, 'error');}

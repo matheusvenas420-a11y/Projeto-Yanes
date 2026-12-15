@@ -1,7 +1,13 @@
 const el = id => document.getElementById(id);
 const form = el('aula');
 const campos = form.elements;
-let auth, sdk, catalogos, aulas = [], editando = null;
+let auth, sdk, catalogos, aulas = [], editando = null, usuarioAtivo;
+async function tokenApi() {
+    const usuario = auth?.currentUser || usuarioAtivo;
+    if (!usuario) throw Error('Sua sessão expirou. Entre novamente para continuar.');
+    return usuario.getIdToken();
+}
+
 const selecionadas = new Set();
 const zona = 'America/Sao_Paulo';
 const aviso = (mensagem, tipo = 'info') => { el('estado').textContent = mensagem; el('estado').dataset.state = tipo; };
@@ -16,7 +22,7 @@ const partes = valor => {
 };
 
 async function api(rota, metodo = 'GET', corpo) {
-    const token = await auth.currentUser.getIdToken();
+    const token = await tokenApi();
     const resposta = await window.yanesApiFetch('/api/portal-professor/' + rota, {
         method:metodo, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         body:corpo === undefined ? undefined : JSON.stringify(corpo)
@@ -208,7 +214,7 @@ async function abrirPortal(){
     document.body.classList.add('autenticado');
     limpar();render();aviso('');
 }
-el('sair').onclick=async()=>{await sdk.signOut(auth);location.assign('/');};
+el('sair').onclick=async()=>{await sdk.signOut(auth);usuarioAtivo=null;location.assign('/');};
 try {
     const base='https://www.gstatic.com/firebasejs/11.10.0/';
     const [{initializeApp},mod,response]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),window.yanesApiFetch('/auth/config')]);
@@ -216,7 +222,8 @@ try {
     const config=await response.json().catch(()=>{throw Error(`A API respondeu com um formato inesperado em ${response.url}. Confira API_BASE_URL.`);});
     if (!config.apiKey) throw Error('A API não informou a chave do Firebase. Configure FIREBASE_WEB_API_KEY no serviço da API.');
     sdk=mod;auth=sdk.getAuth(initializeApp(config));await auth.authStateReady();
-    if(auth.currentUser){
+    usuarioAtivo=auth.currentUser;
+    if(usuarioAtivo){
         try{await abrirPortal();}catch(e){aviso(e.message, 'error');}
     }else{location.replace('/?continuar=professor.html');}
 }catch(e){aviso(e.message || 'Não foi possível carregar a autenticação. Confira a conexão e tente novamente.', 'error');}
