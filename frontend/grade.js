@@ -351,6 +351,7 @@ function consultarCadastros() {
             };
             detalhe.append(link);
         }
+        if(tipo==='inventario-beacons') detalhe.append(botaoFirmwareBeacon(r));
         if(tipo!=='andares'){
             detalhe.append(botaoExcluir(tipo,r,titulo));
         }
