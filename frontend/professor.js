@@ -4,7 +4,7 @@ const campos = form.elements;
 let auth, sdk, catalogos, aulas = [], editando = null;
 const selecionadas = new Set();
 const zona = 'America/Sao_Paulo';
-const aviso = mensagem => { el('estado').textContent = mensagem; };
+const aviso = (mensagem, tipo = 'info') => { el('estado').textContent = mensagem; el('estado').dataset.state = tipo; };
 const achar = (tipo, id) => catalogos[tipo].find(r => r.id === id);
 const nome = (tipo, id) => achar(tipo, id)?.nome || '—';
 const ativos = tipo => catalogos[tipo].filter(r => r.ativo !== false);
@@ -17,12 +17,12 @@ const partes = valor => {
 
 async function api(rota, metodo = 'GET', corpo) {
     const token = await auth.currentUser.getIdToken();
-    const resposta = await fetch(window.yanesApiUrl('/api/portal-professor/' + rota), {
+    const resposta = await window.yanesApiFetch('/api/portal-professor/' + rota, {
         method:metodo, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         body:corpo === undefined ? undefined : JSON.stringify(corpo)
     });
     const dados = resposta.status === 204 ? null : await resposta.json().catch(() => null);
-    if (!resposta.ok) throw Error(dados?.detail || dados?.message || 'O portal não conseguiu concluir a solicitação.');
+    if (!resposta.ok) throw Error(dados?.detail || dados?.message || `A API respondeu HTTP ${resposta.status} em ${resposta.url}.`);
     return dados;
 }
 function preencher(campo, itens, inicial = 'Selecione') {
@@ -163,6 +163,10 @@ for (const aba of document.querySelectorAll('[data-periodo]')) {
 for(const id of ['filtro-curso','filtro-turma','filtro-turno','filtro-materia','filtro-data','filtro-bloco','filtro-andar','filtro-sala','busca']){
     el(id).oninput=()=>{selecionadas.clear();if(catalogos)render();};
 }
+el('limpar-filtros').onclick=()=>{
+    for(const id of ['filtro-curso','filtro-turma','filtro-turno','filtro-materia','filtro-data','filtro-bloco','filtro-andar','filtro-sala','busca'])el(id).value='';
+    selecionadas.clear();render();
+};
 async function excluir(itens) {
     if(itens.length>50){aviso('Selecione até 50 aulas por vez.');return;}
     if(!confirm('Excluir definitivamente?\n\n'+itens.map(a=>titulo(a)+' · '+partes(a.inicio).join(' ')).join('\n')))return;
@@ -171,8 +175,8 @@ async function excluir(itens) {
         const ids=new Set(itens.map(a=>a.id));
         aulas=aulas.filter(a=>!ids.has(a.id));selecionadas.clear();
         if(ids.has(editando))limpar();
-        render();aviso('Exclusão concluída.');
-    }catch(e){aviso(e.message);}
+        render();aviso('Exclusão concluída.', 'success');
+    }catch(e){aviso(e.message, 'error');}
 }
 el('excluir-lote').onclick=()=>excluir(aulas.filter(a=>selecionadas.has(a.id)));
 form.onsubmit=async event=>{
@@ -185,8 +189,8 @@ form.onsubmit=async event=>{
         const aula=await api('aulas'+(editando?'/'+encodeURIComponent(editando):''),editando?'PUT':'POST',
             {turmaId:dados.get('turmaId'),disciplinaId:dados.get('disciplinaId'),salaId:dados.get('salaId'),inicio,fim,observacao:dados.get('observacao').trim()});
         aulas=[...aulas.filter(a=>a.id!==aula.id),aula].sort((a,b)=>a.inicio.localeCompare(b.inicio));
-        limpar();render();aviso('Aula salva com sucesso.');
-    }catch(e){aviso(e.message);}
+        limpar();render();aviso('Aula salva com sucesso.', 'success');
+    }catch(e){aviso(e.message, 'error');}
     finally{el('salvar').disabled=false;}
 };
 async function abrirPortal(){
@@ -200,39 +204,21 @@ async function abrirPortal(){
     preencher(el('filtro-bloco'),catalogos.blocos.map(b=>[b.codigo,b.nome]),'Todos os blocos');
     preencher(el('filtro-andar'),[...new Set(catalogos.blocos.flatMap(b=>b.andares||[]))].sort((a,b)=>a-b).map(n=>[n,andarLabel(n)]),'Todos os andares');
     preencher(el('filtro-sala'),opcoes(catalogos.salas),'Todas as salas');
-    el('acesso').hidden=true;el('painel').hidden=false;
+    el('painel').hidden=false;
     document.body.classList.add('autenticado');
     limpar();render();aviso('');
 }
-const login=el('login');
-login.onsubmit=async event=>{
-    event.preventDefault(); const senha=login.elements.senha, botao=login.querySelector('button[type=submit]');
-    botao.disabled=true;aviso('Entrando…');
-    try{
-        await sdk.setPersistence(auth,login.elements.lembrar.checked?sdk.browserLocalPersistence:sdk.browserSessionPersistence);
-        await sdk.signInWithEmailAndPassword(auth,login.elements.email.value.trim(),senha.value);
-        await abrirPortal();
-    }catch(e){
-        aviso(e.code?'Não foi possível entrar. Confira seu e-mail e sua senha.':e.message);
-        if(auth.currentUser) await sdk.signOut(auth);
-    }finally{senha.value='';botao.disabled=false;}
-};
-el('recuperar').onclick=async()=>{
-    const email=login.elements.email;if(!email.reportValidity())return;
-    el('recuperar').disabled=true;
-    try{auth.languageCode='pt-BR';await sdk.sendPasswordResetEmail(auth,email.value.trim());}
-    catch(e){if(e.code!=='auth/user-not-found'){aviso('Não foi possível enviar o link. Tente novamente.');return;}}
-    finally{el('recuperar').disabled=false;}
-    aviso('Se houver uma conta com esse e-mail, você receberá um link para redefinir a senha.');
-};
-el('sair').onclick=async()=>{await sdk.signOut(auth);location.reload();};
+el('sair').onclick=async()=>{await sdk.signOut(auth);location.assign('/');};
 try {
     const base='https://www.gstatic.com/firebasejs/11.10.0/';
-    const [{initializeApp},mod,config]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),fetch(window.yanesApiUrl('/auth/config')).then(r=>r.json())]);
+    const [{initializeApp},mod,response]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),window.yanesApiFetch('/auth/config')]);
+    if (!response.ok) throw Error(`A API respondeu HTTP ${response.status} em ${response.url}. Confira API_BASE_URL.`);
+    const config=await response.json().catch(()=>{throw Error(`A API respondeu com um formato inesperado em ${response.url}. Confira API_BASE_URL.`);});
+    if (!config.apiKey) throw Error('A API não informou a chave do Firebase. Configure FIREBASE_WEB_API_KEY no serviço da API.');
     sdk=mod;auth=sdk.getAuth(initializeApp(config));await auth.authStateReady();
     if(auth.currentUser){
-        try{await abrirPortal();}catch(e){await sdk.signOut(auth);aviso(e.message);el('acesso').hidden=false;}
-    }else{el('acesso').hidden=false;aviso('');}
-}catch{aviso('Não foi possível carregar a autenticação. Atualize a página para tentar novamente.');}
+        try{await abrirPortal();}catch(e){aviso(e.message, 'error');}
+    }else{location.replace('/?continuar=professor.html');}
+}catch(e){aviso(e.message || 'Não foi possível carregar a autenticação. Confira a conexão e tente novamente.', 'error');}
 
 

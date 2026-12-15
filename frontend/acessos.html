@@ -1,25 +1,46 @@
 <!doctype html>
 <html lang="pt-BR">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contas e permissões · Sala certa!</title><link rel="stylesheet" href="grade.css">
-<main>
-<header><h1>Contas e permissões</h1></header>
-<nav aria-label="Voltar"><a href="/">Painel administrativo</a><a href="professor.html">Portal do professor</a></nav>
-<p id="estado" role="status">Carregando…</p>
-<section id="painel" hidden>
-<label>Conta<select id="conta"></select></label>
-<form id="form">
-<label>Nome<input name="nome" required maxlength="100"></label>
-<label>E-mail<input name="email" type="email" required maxlength="254"></label>
-<label>Perfil<select name="perfil"><option value="CONSULTA">Consulta</option><option value="PROFESSOR">Professor</option><option value="ADMIN">Administrador</option></select></label>
-<label id="vinculo" hidden>Professor vinculado<select name="professorId"></select></label>
-<label><span><input type="checkbox" name="ativo" checked> Conta ativa</span></label>
-<button>Salvar conta</button>
-<button id="convite" type="button" hidden>Enviar link para definir senha</button>
-</form>
-</section>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f7f5">
+<title>Contas e permissões · Sala certa!</title>
+<link rel="stylesheet" href="grade.css?v=identidade-1">
+</head>
+<body>
+<header class="topo">
+    <div class="topo-miolo">
+        <a class="marca" href="/" aria-label="Sala certa! — início">
+            <span class="marca-simbolo" aria-hidden="true">SC</span>
+            <span>Sala certa!<small>Gestão acadêmica</small></span>
+        </a>
+        <nav class="topo-acoes" aria-label="Navegação principal">
+            <a href="/?pagina=campus">Cadastros</a>
+            <a href="professor.html">Aulas</a>
+            <a href="/?pagina=consulta">Consultar</a>
+        </nav>
+    </div>
+</header>
+<main class="conteudo">
+    <div class="cabecalho-tela">
+        <div><p class="espaco">Sala certa!</p><h1>Contas</h1><p>Gerencie as contas que podem acessar o sistema.</p></div>
+    </div>
+    <p id="estado" class="status-message" role="status" aria-live="polite">Carregando contas…</p>
+    <section id="painel" class="surface" hidden aria-labelledby="conta-titulo">
+        <h2 id="conta-titulo">Dados da conta</h2>
+        <label class="conta-seletor">Selecionar conta<select id="conta"></select></label>
+        <form id="form" class="conta-form">
+            <label>Nome<input name="nome" required maxlength="100" autocomplete="name"></label>
+            <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+            <label class="conta-ativa"><span><input type="checkbox" name="ativo" checked> Conta ativa</span></label>
+            <div class="conta-acoes">
+                <button type="submit">Salvar conta</button>
+                <button id="convite" type="button" class="secundario" hidden>Enviar link para definir senha</button>
+            </div>
+        </form>
+    </section>
 </main>
-<script src="api-config.js"></script>
-<script type="module" src="acessos.js"></script>
+<script src="api-config.js?v=identidade-1"></script>
+<script type="module" src="acessos.js?v=identidade-1"></script>
+</body>
 </html>
-

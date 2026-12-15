@@ -71,19 +71,19 @@ class BackendIntegrationTests {
     }
 
     @Test
-    void autorizaPeloPerfilSemExigirTokenParaConsultaPublica() throws Exception {
+    void exigeLoginEConcedeAsMesmasOperacoesAsContasAtivas() throws Exception {
         mvc.perform(get("/api/historico")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/aulas")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/disciplinas")).andExpect(status().isOk());
+        mvc.perform(get("/api/disciplinas")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/usuarios/me").header("Authorization", TOKEN_ADMIN))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.perfil").value("ADMIN"));
         mvc.perform(escrita(put("/api/usuarios/leitor-backend"), Map.of("nome", "Leitor", "perfil", "CONSULTA", "ativo", true)))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/usuarios/me").header("Authorization", "Bearer token-leitor"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.perfil").value("CONSULTA"));
-        mvc.perform(get("/api/usuarios").header("Authorization", "Bearer token-leitor")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios").header("Authorization", "Bearer token-leitor")).andExpect(status().isOk());
         mvc.perform(post("/api/cursos").header("Authorization", "Bearer token-leitor").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"codigo\":\"BLOQUEADO\",\"nome\":\"Curso\"}")).andExpect(status().isForbidden());
+                .content("{\"codigo\":\"ACESSIVEL\",\"nome\":\"Curso\"}")).andExpect(status().isCreated());
         mvc.perform(escrita(put("/api/usuarios/admin-backend"), Map.of("nome", "Admin", "perfil", "CONSULTA", "ativo", true)))
                 .andExpect(status().isConflict());
     }

@@ -3,28 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal do professor · Sala certa!</title>
-<link rel="stylesheet" href="grade.css">
-<link rel="stylesheet" href="professor.css?v=3">
+<link rel="stylesheet" href="grade.css?v=identidade-1">
+<link rel="stylesheet" href="professor.css?v=identidade-1">
 <body class="portal"><main>
-<p id="estado" role="status" aria-live="polite">Carregando…</p>
-<header class="topo login-topo"><div class="topo-miolo"><div class="marca"><span aria-hidden="true">✓</span> Sala certa!</div><a href="#primeiro-acesso">Fale com a coordenação</a></div></header>
-<section id="acesso" class="login-card" aria-labelledby="login-titulo" hidden>
-<p class="espaco">Espaço do professor</p>
-<h1 id="login-titulo">Boas-vindas de volta.</h1>
-<p>Entre para informar suas aulas e organizar sua rotina na escola.</p>
-<form id="login">
-<label>E-mail<input name="email" type="email" required autocomplete="username" placeholder="Digite seu e-mail"></label>
-<div class="senha-campo"><label>Senha<input id="senha" name="senha" type="password" required autocomplete="current-password" placeholder="Digite sua senha"></label><button class="textual" id="mostrar-senha" type="button" aria-controls="senha" aria-pressed="false">Mostrar</button></div>
-<div class="login-opcoes"><label><span><input name="lembrar" type="checkbox"> Lembrar de mim</span></label><button id="recuperar" class="textual" type="button">Esqueci minha senha</button></div>
-<button class="entrar" type="submit">Entrar</button>
-</form>
-<p id="primeiro-acesso" class="primeiro-acesso"><strong>Primeiro acesso?</strong> Solicite sua conta à coordenação.</p>
-</section>
+<p id="estado" class="status-message" role="status" aria-live="polite">Abrindo o acesso compartilhado…</p>
 <div id="painel" hidden>
-<header class="topo"><div class="topo-miolo"><div class="marca"><span aria-hidden="true">Y</span> Sala certa!</div><nav class="portal-nav" aria-label="Portal do professor">
-<button id="aba-form" type="button" aria-pressed="true">Informar aula</button>
-<button id="aba-lista" type="button" aria-pressed="false">Minhas aulas</button>
-</nav><div class="topo-acoes"><a href="/">Administração</a><a href="acessos.html">Contas e permissões</a><button id="sair" class="secundario" type="button">Sair</button></div></div></header>
+<header class="topo"><div class="topo-miolo"><a class="marca" href="/" aria-label="Sala certa! — início"><span class="marca-simbolo" aria-hidden="true">SC</span><span>Sala certa!<small>Espaço do professor</small></span></a><nav class="portal-nav" aria-label="Portal do professor">
+<button id="aba-form" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 9h16M8 13h3M8 17h7"/></svg>Informar aula</button>
+<button id="aba-lista" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01"/></svg>Minhas aulas</button>
+</nav><nav class="topo-acoes" aria-label="Navegação principal"><a href="/?pagina=campus">Cadastros</a><a href="/?pagina=consulta">Consultar</a><a href="acessos.html">Contas</a><button id="sair" class="secundario" type="button">Sair</button></nav></div></header>
 <div class="conteudo">
 <section id="informar">
 <div class="cabecalho-tela"><div><p class="espaco">Espaço do professor</p><h1>Sua próxima aula começa aqui.</h1><p>Informe onde e o que você vai ensinar.</p></div><time id="data-hoje"></time></div>
@@ -54,20 +41,20 @@
 <div class="cabecalho-tela"><div><p class="espaco">Espaço do professor</p><h1>Minhas aulas</h1><p>Consulte e atualize as informações das suas aulas.</p></div><button id="nova-aula" type="button">+ Informar nova aula</button></div>
 <div class="cartao lista-cartao"><div class="periodos" role="group" aria-label="Período"><button type="button" data-periodo="proximas" aria-pressed="true">Próximas aulas</button><button type="button" data-periodo="historico" aria-pressed="false">Histórico</button><button type="button" data-periodo="todas" aria-pressed="false">Todas</button></div>
 <input id="periodo" type="hidden" value="proximas">
-<div id="filtros-aulas">
+<details class="filtros-aulas"><summary>Busca e filtros <span>Curso, turma, matéria, data e local</span></summary><div id="filtros-aulas" aria-label="Filtros das aulas">
 <label>Curso<select id="filtro-curso"></select></label>
 <label>Turma<select id="filtro-turma"></select></label>
 <label>Turno<select id="filtro-turno"></select></label>
 <label>Matéria<select id="filtro-materia"></select></label>
 <label>Data<input id="filtro-data" type="date"></label>
 <label>Bloco<select id="filtro-bloco"></select></label><label>Andar<select id="filtro-andar"></select></label><label>Sala<select id="filtro-sala"></select></label><label>Busca<input id="busca" type="search" placeholder="Sala, turma ou matéria"></label>
-</div>
+</div><button id="limpar-filtros" class="secundario limpar-filtros" type="button">Limpar filtros</button></details>
 <div class="acoes-lista"><button id="excluir-lote" class="excluir" type="button" disabled>Excluir selecionadas</button></div>
 <div class="cabecalho-lista" aria-hidden="true"><span></span><span>Data e horário</span><span>Matéria</span><span>Turma</span><span>Sala</span><span>Ações</span></div><div id="lista"></div></div>
 </section>
 </div></div>
 </main>
-<script src="api-config.js"></script>
-<script type="module" src="professor.js?v=4"></script>
+<script src="api-config.js?v=identidade-1"></script>
+<script type="module" src="professor.js?v=identidade-1"></script>
 </body></html>
 

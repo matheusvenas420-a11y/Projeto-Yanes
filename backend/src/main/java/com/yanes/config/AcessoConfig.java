@@ -33,9 +33,6 @@ public class AcessoConfig {
                     throws IOException {
                 String caminho = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
                 boolean consulta = request.getMethod().equals("GET") || request.getMethod().equals("HEAD");
-                boolean perfil = caminho.equals("/api/usuarios/me");
-                boolean portal = caminho.startsWith("/api/portal-professor/");
-                boolean admin = (!consulta || !perfil) && !portal;
                 if (request.getMethod().equals("OPTIONS") || (consulta && (caminho.equals("/api/beacons/{identificadorBLE}")
                         || caminho.equals("/api/beacons/{identificadorBLE}/sala")))) {
                     return true;
@@ -51,10 +48,6 @@ public class AcessoConfig {
                     var usuario = usuarios.autorizar(identidade, adminInicial);
                     if (usuario.isEmpty()) {
                         erro(response, 403, "Esta conta está inativa.");
-                        return false;
-                    }
-                    if (admin && !UsuarioService.podeAdministrar(usuario.get())) {
-                        erro(response, 403, "Esta área exige uma conta ativa.");
                         return false;
                     }
                     request.setAttribute(Autor.ATRIBUTO, identidade.uid());
@@ -78,10 +71,6 @@ public class AcessoConfig {
                     return false;
                 }
                 return true;
-            }
-
-            private boolean privada(String caminho, String prefixo) {
-                return caminho.equals(prefixo) || caminho.startsWith(prefixo + "/");
             }
 
             private void erro(HttpServletResponse response, int status, String detalhe) throws IOException {

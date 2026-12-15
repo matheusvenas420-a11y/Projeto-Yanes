@@ -1,8 +1,79 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grade acadêmica · Sala certa!</title><link rel="stylesheet" href="grade.css?v=exclusao-2"><main><header>Sala certa! / Acadêmico<h1 id="titulo">Administração</h1></header><form id="login" hidden><label>E-mail administrativo<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><button>Entrar</button><button type="button" id="recuperar">Esqueci minha senha</button><a href="professor.html">Portal do professor</a></form><p role="status" id="msg"></p><section id="painel" hidden><button type="button" id="sair">Sair</button> <a href="acessos.html">Contas e permissões</a><nav aria-label="Administração"><a href="?pagina=campus">Campus</a><a href="?pagina=academico">Acadêmico</a><a href="?pagina=grade">Grade horária</a><a href="?pagina=consulta">Consultar cadastros</a></nav><section id="consulta" hidden><div class="consulta-filtros"><label>Categoria<select id="categoria"></select></label><label>Buscar<input id="busca" type="search" placeholder="Nome, código ou vínculo"></label><label>Local<select id="local-consulta"></select></label><label>Situação<select id="situacao-consulta"></select></label></div><div id="resultado-consulta"></div></section><section id="cadastros"><h2 id="subtitulo">Cadastros</h2><select aria-label="Tipo de cadastro" id="tipo"></select><select aria-label="Registro para editar" id="registro"></select><form id="editor"></form></section><section id="calendario" hidden><h2>Grade por semana</h2><label>Semana de referência<input id="semana" type="date"></label><div id="filtros"></div><div id="grade"></div></section></section></main><script src="api-config.js"></script><script type="module" src="grade.js?v=sala-certa"></script></html>
-
-
-
-
-
-
-
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f7f5">
+<title>Sala certa! · Administração</title>
+<link rel="stylesheet" href="grade.css?v=identidade-1">
+</head>
+<body>
+<header class="topo">
+    <div class="topo-miolo">
+        <a class="marca" href="/" aria-label="Sala certa! — início">
+            <span class="marca-simbolo" aria-hidden="true">SC</span>
+            <span>Sala certa!<small>Gestão acadêmica</small></span>
+        </a>
+        <nav class="topo-acoes" aria-label="Navegação principal"><a href="?pagina=campus">Cadastros</a><a href="professor.html">Aulas</a><a href="?pagina=consulta">Consultar</a><a href="acessos.html">Contas</a></nav>
+    </div>
+</header>
+<main class="conteudo">
+    <div class="cabecalho-tela">
+        <div><p class="espaco">Sala certa!</p><h1 id="titulo">Administração</h1><p>Gerencie os dados acadêmicos e consulte a rotina da escola.</p></div>
+    </div>
+    <p id="msg" class="status-message" role="status" aria-live="polite"></p>
+    <form id="login" class="surface login-card" hidden>
+        <div><h2>Acesse o Sala certa!</h2><p>Entre com sua conta ativa para consultar e gerenciar os dados.</p></div>
+        <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+        <div class="login-acoes">
+            <button type="submit">Entrar</button>
+            <button type="button" id="recuperar" class="secundario">Esqueci minha senha</button>
+            <a href="professor.html">Voltar às aulas</a>
+        </div>
+    </form>
+    <section id="painel" hidden>
+        <div class="painel-barra">
+            <nav aria-label="Seções de cadastro">
+                <a href="?pagina=campus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V7l8-4 8 4v13M2 20h20M9 20v-5h6v5M8 9h.01M16 9h.01"/></svg>Campus</a>
+                <a href="?pagina=academico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H20v17H5.5A2.5 2.5 0 0 1 3 17.5zM3 6h14M7 9h9M7 13h9"/></svg>Acadêmico</a>
+                <a href="?pagina=grade"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h7"/></svg>Grade horária</a>
+                <a href="?pagina=consulta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>Consultar cadastros</a>
+            </nav>
+            <div class="topo-acoes">
+                <a href="acessos.html">Contas e permissões</a>
+                <button type="button" id="sair" class="secundario">Sair</button>
+            </div>
+        </div>
+        <section id="consulta" class="surface" hidden aria-labelledby="consulta-titulo">
+            <h2 id="consulta-titulo">Consultar cadastros</h2>
+            <div class="consulta-filtros">
+                <label>Categoria<select id="categoria"></select></label>
+                <label>Buscar<input id="busca" type="search" placeholder="Nome, código ou vínculo"></label>
+                <label>Local<select id="local-consulta"></select></label>
+                <label>Situação<select id="situacao-consulta"></select></label>
+            </div>
+            <button id="limpar-consulta" class="secundario" type="button">Limpar filtros</button>
+            <p id="firmware-info" class="firmware-info" role="note" hidden>O download do .ino não conecta nem grava o ESP32. Abra o arquivo no Arduino IDE, compile e grave o sketch no dispositivo.</p>
+            <div id="resultado-consulta" aria-live="polite"></div>
+        </section>
+        <section id="cadastros" class="surface" aria-labelledby="subtitulo">
+            <h2 id="subtitulo">Cadastros</h2>
+            <div class="cadastros-toolbar">
+                <label>Tipo de cadastro<select id="tipo"></select></label>
+                <label>Registro<select id="registro"></select></label>
+            </div>
+            <form id="editor"></form>
+        </section>
+        <section id="calendario" class="surface" hidden aria-labelledby="calendario-titulo">
+            <h2 id="calendario-titulo">Grade por semana</h2>
+            <label class="data-referencia">Semana de referência<input id="semana" type="date"></label>
+            <div id="filtros" aria-label="Filtrar grade horária"></div>
+            <div id="grade" aria-live="polite"></div>
+        </section>
+    </section>
+</main>
+<script src="api-config.js?v=identidade-1"></script>
+<script type="module" src="grade.js?v=identidade-1"></script>
+</body>
+</html>
