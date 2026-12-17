@@ -14,7 +14,7 @@ Abra a pasta `mobile` no Android Studio ou execute o comando abaixo no PowerShel
 .\gradlew.bat assembleDebug
 ```
 
-O APK fica em `app\build\outputs\apk\debug\app-debug.apk`. No celular, ative **Depuração USB**, conecte com um cabo de dados e aceite a autorização de depuração na tela. No PC, inicie o backend pelo `iniciar-backend.cmd` na raiz do Yanes e confira se a rota de salas responde na porta 8081.
+O APK fica em `app\build\outputs\apk\debug\app-debug.apk`. No celular, ative **Depuração USB**, conecte com um cabo de dados e aceite a autorização de depuração na tela. No PC, abra o PowerShell na pasta `backend`, execute `.\mvnw.cmd spring-boot:run` com o JDK 21 e confira se a rota de salas responde na porta 8081.
 
 Ainda na pasta `mobile`, instale o APK e redirecione a porta do celular para o PC. Se o SDK estiver em outra pasta, ajuste o caminho do `adb`.
 
