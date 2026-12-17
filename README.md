@@ -1,50 +1,25 @@
-\# YANES
+# Sala Certa!
 
+O aluno usa o Android para reconhecer a sala pelo sinal Bluetooth de um ESP32 e consultar a aula atual. A equipe da escola usa o portal web para manter os cadastros, associar as placas às salas e atualizar a grade.
 
+## Mostra Científica SENAI 2027
 
-Sistema Inteligente de Identificação de Salas.
+[Artigo em Word](docs/mostra-2027/Artigo-Sala-Certa.docx) · [Banner em PowerPoint](docs/mostra-2027/Banner-Sala-Certa.pptx)
 
+Matheus Venas, Alexandre Miguel e Ana Clara Barbosa desenvolveram o projeto com orientação de Yanes no curso de Desenvolvimento de Sistemas do SENAI FSA, em Feira de Santana (BA).
 
+## Documentação
 
-\## Estrutura do projeto
+- [Arquitetura e fluxo de identificação](docs/01-planejamento-e-arquitetura.md)
+- [Modelo de dados do Firestore](docs/02-modelagem-do-banco.md)
+- [API REST e autenticação](docs/03-metodos-do-backend.md)
 
+## Estrutura do projeto
 
-
-\- backend: API REST Java com Spring Boot.
-
-\- database: Dados e scripts de importação do Firestore.
-
-\- docs: Documentação do sistema.
-
-\- frontend: Painel administrativo web.
-
-\- mobile: Aplicativo Android.
-
-\- firmware: Programação dos dispositivos ESP32-C3.
-
-
-
-\## Tecnologias
-
-
-
-\- Java
-
-\- Spring Boot
-
-\- Firebase Firestore
-
-\- Bluetooth Low Energy
-
-\- ESP32-C3
-
-
-
-\## Status
-
-
-
-Em desenvolvimento.
+- `backend/` contém a API Java com Spring Boot.
+- `frontend/` reúne o portal web e o [modelo de firmware para o ESP32](frontend/YanesBeacon.ino).
+- `mobile/` contém o aplicativo Android.
+- `database/` reúne os dados e scripts de importação.
 
 ## Publicação no Railway
 

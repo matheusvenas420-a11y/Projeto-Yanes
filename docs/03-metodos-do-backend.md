@@ -1,4 +1,4 @@
-# YANES — Métodos do backend e API REST
+# Sala Certa! — Métodos do backend e API REST
 
 **Versão** 1.3 | **Data-base** 26/11/2026 | **Escopo** API do MVP
 
@@ -62,7 +62,7 @@ Exemplo acima corresponde ao POST bem-sucedido. Controller recebe requisições;
 | GET | `/api/historico` | Ler eventos administrativos em ordem decrescente | 200 |
 | GET | `/api/teste` | Diagnóstico temporário do Firestore | 200 |
 
-Substitua `{cadastro}` por `cursos`, `disciplinas`, `turmas` ou `turnos`. As rotas de escrita e os dados administrativos requerem o perfil `ADMIN`. Desativação e cancelamento preservam os documentos e seus vínculos.
+Substitua `{cadastro}` por `cursos`, `disciplinas`, `turmas` ou `turnos`. As rotas de escrita e os dados administrativos requerem autenticação Firebase e conta ativa. Desativação e cancelamento preservam os documentos e seus vínculos.
 
 ## 3. Classes e métodos Java
 
@@ -129,7 +129,7 @@ Chamadas Firestore retornam futuros; `.get()` aguarda sua conclusão. Isso expli
 
 ### TesteController
 
-`testarFirebase()` consulta a coleção de salas e acrescenta o ID a cada resultado. A rota de diagnóstico exige o perfil `ADMIN`.
+`testarFirebase()` consulta a coleção de salas e acrescenta o ID a cada resultado. A rota de diagnóstico exige autenticação.
 
 ## 4. Anotações e conceitos
 
@@ -190,7 +190,9 @@ Erros da API usam `application/problem+json`. A operação e o evento de auditor
 
 `DispositivoService.cadastrar` normaliza `identificadorBLE` para maiúsculas e remove espaços nas extremidades do identificador, do modelo e do ID da sala. `DispositivoRepository.cadastrar` verifica se a sala existe, se está ativa, se o identificador já foi cadastrado e se a sala já tem um dispositivo ativo. A verificação e a gravação ocorrem na mesma transação do Firestore. O dispositivo é criado ativo.
 
-O corpo de `POST /api/dispositivos` requer `identificadorBLE`, `modelo` e `salaId`. `descricao` é opcional. O identificador começa com uma letra ou um dígito e tem até 64 caracteres, incluindo letras ASCII, dígitos, `-`, `_` e `:`. O cadastro responde `400` para dados inválidos, `404` se a sala não existir e `409` se a sala estiver inativa, se já tiver um dispositivo ativo ou se o identificador já estiver em uso.
+Para cadastrar um beacon livre, use o inventário do portal (`/api/inventario-beacons`). Informe bloco e andar. No cadastro da sala, selecione o beacon disponível. Baixe o arquivo `.ino` do registro e grave-o no ESP32. Para o APK da Mostra, escolha um nome iniciado por `BF`.
+
+O corpo de `POST /api/dispositivos` requer `identificadorBLE`, `modelo` e `salaId`. `descricao` é opcional. O identificador admite até 26 bytes em UTF-8. Não pode ficar em branco nem conter caracteres de controle. O cadastro responde `400` para dados inválidos, `404` se a sala não existir e `409` se a sala estiver inativa, se já tiver um dispositivo ativo ou se o identificador já estiver em uso.
 
 Para cadastrar um dispositivo, substitua `<ID_DA_SALA>` pelo ID de uma sala ativa sem dispositivo ativo, obtido em `GET /api/salas`.
 
@@ -239,7 +241,7 @@ Desativar um curso ou turno exige transferir ou desativar suas turmas ativas. De
 
 1. No Firebase Authentication do Yanes, habilite o provedor de login e crie a primeira conta administrativa. Copie o UID dessa conta.
 2. Execute o backend com `YANES_ADMIN_UID` definido como esse UID. Ao usar o NetBeans, a variável precisa estar disponível quando a IDE for aberta. Defina `FIREBASE_CREDENTIALS_PATH` se a credencial estiver fora da raiz do projeto.
-3. Entre com essa conta pelo Firebase e envie o ID token como `Authorization: Bearer <token>`. No primeiro acesso protegido, a API cria o perfil `ADMIN` para o UID configurado. O acesso posterior usa o perfil armazenado no Firestore. [Verificação de ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens)
+3. Entre no portal com e-mail e senha. O portal envia o token Firebase como `Authorization: Bearer <token>`. A API bloqueia contas inativas e cria o registro de primeiro acesso. O UID inicial recebe `ADMIN` e as demais contas novas recebem `PROFESSOR`. [Verificação de tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens)
 
 Para testar com login por e-mail e senha no PowerShell, use a chave de API Web do projeto. [Login via API REST do Firebase](https://firebase.google.com/docs/reference/rest/auth#section-sign-in-email-password)
 
@@ -258,7 +260,7 @@ Remove-Variable login, sessao, conta
 Invoke-RestMethod 'http://127.0.0.1:8081/api/usuarios/me' -Headers $headers
 ```
 
-Crie as demais contas no Firebase Authentication e associe seus UIDs pelo `PUT /api/usuarios/{uid}` com `nome`, `email` opcional, `perfil` (`ADMIN` ou `CONSULTA`) e `ativo`. Contas `CONSULTA` podem consultar o próprio perfil. A consulta pública de catálogos, salas e agenda continua disponível sem login. `GET /api/historico?limite=50` lista eventos com autor, data e estados anterior e posterior. Use `apos=<id-do-ultimo-evento>` para avançar.
+As contas ativas usam o mesmo portal. Os valores de perfil antigos permanecem por compatibilidade. A consulta pública de salas e agenda dispensa login. Use `GET /api/historico?limite=50` para consultar o histórico e `apos=<id-do-ultimo-evento>` para avançar.
 
 A API escuta em `127.0.0.1:8081` por padrão. Para o painel web em outra origem, configure `YANES_ORIGENS_WEB` com as origens completas separadas por vírgulas. Em produção, mantenha o acesso ao Firestore pelo backend, restrinja as permissões diretas do cliente e exponha a API por HTTPS.
 

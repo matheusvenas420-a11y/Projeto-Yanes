@@ -1,4 +1,4 @@
-# YANES — Modelagem do banco de dados
+# Sala Certa! — Modelagem do banco de dados
 
 **Versão:** 1.0 | **Data-base:** 25/11/2026
 
@@ -43,7 +43,7 @@ Os tipos indicam os valores esperados no Firestore. A carga inicial pode omitir 
 
 A carga possui `IMPORTACAO_INICIAL`, perfil `SISTEMA`, inativo e sem e-mail. Não representa uma conta de login utilizável.
 
-Usuários da aplicação têm o UID do Firebase Authentication como ID e recebem o perfil `ADMIN` ou `CONSULTA`.
+O documento usa o UID do Firebase Authentication. O sistema preserva os valores de perfil `ADMIN`, `PROFESSOR` e `CONSULTA` por compatibilidade. O portal é compartilhado. O campo `ativo` controla o acesso da conta.
 
 ### salas
 
@@ -64,7 +64,7 @@ Usuários da aplicação têm o UID do Firebase Authentication como ID e recebem
 | Campo | Tipo | Descrição |
 |---|---|---|
 | ID do documento | String | Identificador interno |
-| identificadorBLE | String | Identificador único anunciado pelo beacon, normalizado em maiúsculas pela API |
+| identificadorBLE | String | Nome anunciado pela placa, único e limitado a 26 bytes em UTF-8 |
 | modelo | String | Modelo do equipamento |
 | salaId | String | ID em salas |
 | ativo | Boolean | Status |
